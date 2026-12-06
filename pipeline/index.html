@@ -138,9 +138,20 @@
   .sub.done .tick{background:var(--ok);border-color:var(--ok);color:#04120a}
   .sub-no{color:var(--dim);font-variant-numeric:tabular-nums;min-width:28px;font-size:13px;margin-top:2px}
 
+  .mini-del{
+    flex:0 0 auto;margin-left:auto;width:22px;height:22px;padding:0;border-radius:6px;
+    display:grid;place-items:center;font-size:12px;line-height:1;
+    background:transparent;border:1px solid transparent;color:var(--ctrl);
+    opacity:.45;transition:.15s;cursor:pointer;
+  }
+  .mini-del:hover{opacity:1;border-color:rgba(245,165,36,.55);background:rgba(245,165,36,.14);color:#ffd27a}
+  .notes .note{position:relative;padding-right:30px}
+  .note-del{position:absolute;top:3px;right:3px;margin:0;width:20px;height:20px;opacity:.35}
+  .notes .note:hover .note-del{opacity:.8}
+  .sub .sub-text{flex:1 1 auto;min-width:0}
   .notes{display:flex;flex-direction:column;gap:5px;margin:6px 0 3px 32px}
-  .note{font-size:13.5px;color:#c3c4d4;background:#15151b;border-left:2px solid #3a3a48;border-radius:0 7px 7px 0;padding:7px 10px;white-space:pre-wrap;word-break:break-word}
-  .note .t{color:var(--dim);font-size:12px}
+  .notes .note{font-size:13.5px;color:#c3c4d4;background:#15151b;border-left:2px solid #3a3a48;border-radius:0 7px 7px 0;padding:7px 10px;white-space:pre-wrap;word-break:break-word}
+  .notes .note .t{color:var(--dim);font-size:12px}
 
   .add-task{display:flex;gap:7px;margin-top:4px}
   .add-task input{flex:1;background:#0e0e12;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:9px 11px;font:inherit;font-size:14.5px;outline:none}
@@ -698,7 +709,8 @@
           <div class="sub ${sub.done ? 'done' : ''}">
             <div class="tick" data-togglesub="${sub.id}" title="Отметить подзадачу">✓</div>
             <span class="sub-no">${i + 1}.</span>
-            <span>${esc(sub.title)}</span>
+            <span class="sub-text">${esc(sub.title)}</span>
+            <button class="mini-del" data-delsub="${sub.id}" title="Удалить подзадачу">✕</button>
           </div>`).join('')}
       </div>` : '';
 
@@ -709,7 +721,7 @@
 
     const notesHtml = task.notes.length ? `
       <div class="notes">
-        ${task.notes.map(n => `<div class="note"><span class="t">${fmtTime(n.ts)}</span> — ${esc(n.text)}</div>`).join('')}
+        ${task.notes.map(n => `<div class="note"><span class="t">${fmtTime(n.ts)}</span> — ${esc(n.text)}<button class="mini-del note-del" data-delnote="${n.id}" title="Удалить комментарий">✕</button></div>`).join('')}
       </div>` : '';
 
     el.innerHTML = `
@@ -979,6 +991,59 @@
       return;
     }
 
+    const delSubBtn = e.target.closest('[data-delsub]');
+    if (delSubBtn) {
+      const subId = delSubBtn.dataset.delsub;
+      let foundSub = null, foundTask = null;
+      state.stages.forEach(st => st.tasks.forEach(t => {
+        const sub = t.subs.find(x => x.id === subId);
+        if (sub) { foundSub = sub; foundTask = t; }
+      }));
+      if (!foundSub) return;
+      if (!confirm(`Удалить подзадачу «${foundSub.title}»?`)) return;
+      commit(st => {
+        for (const stage of st.stages) {
+          for (const task of stage.tasks) {
+            const i = task.subs.findIndex(x => x.id === subId);
+            if (i < 0) continue;
+            const removed = task.subs.splice(i, 1)[0];
+            const allDone = task.subs.length > 0 && task.subs.every(x => x.done);
+            if (task.subs.length === 0 || !allDone) task.done = false;
+            logEvent(st, 'del', `Подзадача «${removed.title}» удалена`, `Из задачи «${task.title}»`,
+              { payload: { type: 'sub', sub: JSON.parse(JSON.stringify(removed)), taskId: task.id } });
+            return;
+          }
+        }
+      });
+      return;
+    }
+
+    const delNoteBtn = e.target.closest('[data-delnote]');
+    if (delNoteBtn) {
+      const noteId = delNoteBtn.dataset.delnote;
+      let foundNote = null, noteTask = null;
+      state.stages.forEach(st => st.tasks.forEach(t => {
+        const n = t.notes.find(x => x.id === noteId);
+        if (n) { foundNote = n; noteTask = t; }
+      }));
+      if (!foundNote) return;
+      const preview = foundNote.text.length > 80 ? foundNote.text.slice(0, 80) + '…' : foundNote.text;
+      if (!confirm(`Удалить комментарий:${NL}«${preview}»?`)) return;
+      commit(st => {
+        for (const stage of st.stages) {
+          for (const task of stage.tasks) {
+            const i = task.notes.findIndex(x => x.id === noteId);
+            if (i < 0) continue;
+            const removed = task.notes.splice(i, 1)[0];
+            logEvent(st, 'del', `Комментарий удалён`, `Задача «${task.title}»: ${preview}`,
+              { payload: { type: 'note', note: JSON.parse(JSON.stringify(removed)), taskId: task.id } });
+            return;
+          }
+        }
+      });
+      return;
+    }
+
     const restoreBtn = e.target.closest('[data-restore]');
     if (restoreBtn) {
       const historyId = restoreBtn.dataset.restore;
@@ -986,6 +1051,25 @@
         const entry = st.history.find(h => h.id === historyId);
         if (!entry || !entry.payload || entry.restored) return;
         const p = entry.payload;
+
+        if (p.type === 'sub') {
+          const found = locate(st, p.taskId);
+          if (!found) return;
+          if (!found.task.subs.some(x => x.id === p.sub.id)) found.task.subs.push(p.sub);
+          entry.restored = true;
+          logEvent(st, 'add', `Подзадача «${p.sub.title}» восстановлена`);
+          return;
+        }
+        if (p.type === 'note') {
+          const found = locate(st, p.taskId);
+          if (!found) return;
+          if (!found.task.notes.some(x => x.id === p.note.id)) found.task.notes.push(p.note);
+          found.task.notes.sort((a, b) => a.ts - b.ts);
+          entry.restored = true;
+          logEvent(st, 'add', `Комментарий восстановлен`);
+          return;
+        }
+
         let { x, y } = p;
         if (st.stages.some(s => s.x === x && s.y === y)) {
           st.stages.forEach(s => { if (s.y === y && s.x >= x) s.x += 1; });
@@ -1030,7 +1114,7 @@
         });
         logEvent(st, 'del', `Этап «${removed.title}» удалён`,
           taskCount ? `Задач было: ${taskCount} — их можно вернуть вместе с этапом` : '',
-          { payload: { stage: snapshot, x: pos.x, y: pos.y, parent: pos.parent, childIds } });
+          { payload: { type: 'stage', stage: snapshot, x: pos.x, y: pos.y, parent: pos.parent, childIds } });
       });
       return;
     }
