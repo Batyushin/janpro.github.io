@@ -99,6 +99,16 @@
   .chip.done{color:var(--ok);border-color:rgba(47,191,113,.35);background:rgba(47,191,113,.1)}
   .chip.active{color:#ff6b6b;border-color:rgba(255,45,45,.35);background:rgba(255,45,45,.1)}
 
+  .stage .num{cursor:grab;user-select:none}
+  .stage.dragging{opacity:.92;z-index:40;transition:none;box-shadow:0 30px 70px -30px #000,0 0 0 2px var(--nc)}
+  .task-grip{
+    flex:0 0 auto;width:14px;margin-top:3px;color:#4a4a58;font-size:14px;line-height:1;
+    cursor:grab;opacity:0;transition:opacity .15s;user-select:none;
+  }
+  .task:hover .task-grip{opacity:1}
+  @media (hover:none){ .task-grip{opacity:.5} }
+  .task.task-dragging{opacity:.6;border-color:rgba(255,45,45,.5);background:#1a1418}
+  body.dnd,body.dnd *{cursor:grabbing !important;user-select:none !important}
   .tasks{display:flex;flex-direction:column;gap:4px;flex:1 1 auto}
   .task{border-radius:11px;padding:8px;transition:.15s;border:1px solid transparent}
   .task:hover{background:#17171e;border-color:#242430}
@@ -279,7 +289,7 @@
   <div class="legend">
     <span><i style="background:var(--accent)"></i><b>основная линия</b> — идёт слева направо</span>
     <span><i style="background:#f5a524"></i><b>ветки</b> — параллельные работы, каждая своего цвета</span>
-    <span>наведите на этап: <b>+</b> сверху, снизу, слева, справа добавляет новый этап</span>
+    <span>наведите на этап: <b>+</b> с четырёх сторон добавляет новый, <b>номер</b> — перетащить этап, <b>⠿</b> — перетащить задачу</span>
   </div>
 
   <div class="stage-area">
@@ -406,6 +416,7 @@
   let sb = null;
   let appStarted = false;
   let scrolled = false;
+  let layoutInfo = { rowTop: {}, rows: [], step: CELL_W + GAP_X, pad: PAD };
 
   const readLocal = () => {
     try {
@@ -564,6 +575,8 @@
     svg.setAttribute('width', Math.max(width, 320));
     svg.setAttribute('height', height);
 
+    layoutInfo = { rowTop, rows, step: CELL_W + GAP_X, pad: PAD };
+
     const byId = new Map(nodes.map(n => [n.st.id, n]));
     nodes.forEach(n => {
       const parent = n.st.parent ? byId.get(n.st.parent) : null;
@@ -616,7 +629,7 @@
       <button class="add-node right" data-add-to="${stage.id}" data-add-dir="right" title="Добавить этап после этого">+</button>
       <button class="stage-del" data-del-stage="${stage.id}" title="Удалить этап">✕</button>
       <div class="stage-head">
-        <div class="num">${number}</div>
+        <div class="num" data-drag-stage="${stage.id}" title="Перетащить этап">${number}</div>
         <h2 contenteditable="true" spellcheck="false" data-edit-stage="${stage.id}">${esc(stage.title)}</h2>
       </div>
       <div class="meta">
@@ -698,6 +711,7 @@
 
     el.innerHTML = `
       <div class="task-row">
+        <div class="task-grip" data-drag-task="${task.id}" title="Перетащить задачу">⠿</div>
         <div class="tick" data-toggletask="${task.id}" title="Выполнено">✓</div>
         <div class="task-title" contenteditable="true" spellcheck="false" data-edittask="${task.id}">${esc(task.title)}</div>
         <div class="task-tools">
@@ -748,6 +762,161 @@
           : ''}
       </div>`).join('');
   }
+
+
+  /* ---------- перетаскивание ---------- */
+  function dragStage(ev, handle) {
+    const el = handle.closest('.stage');
+    if (!el) return;
+    const stageId = el.dataset.stage;
+    const startX = ev.clientX, startY = ev.clientY;
+    const origLeft = parseFloat(el.style.left) || 0;
+    const origTop = parseFloat(el.style.top) || 0;
+    let moved = false;
+    el.classList.add('dragging');
+    document.body.classList.add('dnd');
+
+    const onMove = (e) => {
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      el.style.left = (origLeft + dx) + 'px';
+      el.style.top = (origTop + dy) + 'px';
+      e.preventDefault();
+    };
+
+    const onUp = () => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
+      el.classList.remove('dragging');
+      document.body.classList.remove('dnd');
+      if (!moved) return;
+
+      const left = parseFloat(el.style.left) || 0;
+      const top = parseFloat(el.style.top) || 0;
+      const step = layoutInfo.step;
+      let col = Math.max(0, Math.round((left - layoutInfo.pad) / step));
+      let row = nearestRow(top - layoutInfo.pad);
+
+      const occupied = (x, y) => state.stages.some(s => s.id !== stageId && s.x === x && s.y === y);
+      if (occupied(col, row)) {
+        const spot = findFreeCell(col, row, occupied);
+        if (spot) { col = spot.x; row = spot.y; }
+        else { render(); return; }
+      }
+
+      commit(st => {
+        const node = st.stages.find(x => x.id === stageId);
+        if (!node) return;
+        const dx = col - node.x, dy = row - node.y;
+        if (!dx && !dy) return;
+        // вместе с этапом двигаются только его ветки,
+        // продолжение основной линии остаётся на месте
+        const ids = new Set([stageId]);
+        let changed = true;
+        while (changed) {
+          changed = false;
+          st.stages.forEach(n => {
+            if (ids.has(n.id) || !n.parent || !ids.has(n.parent)) return;
+            if (n.y === 0) return;
+            ids.add(n.id);
+            changed = true;
+          });
+        }
+        st.stages.forEach(n => { if (ids.has(n.id)) { n.x += dx; n.y += dy; } });
+        const minX = Math.min(...st.stages.filter(n => ids.has(n.id)).map(n => n.x));
+        if (minX < 0) st.stages.forEach(n => { if (ids.has(n.id)) n.x -= minX; });
+        logEvent(st, 'move', `Этап «${node.title}» перемещён на схеме`);
+      });
+    };
+
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
+  }
+
+  function nearestRow(offsetTop) {
+    const entries = Object.entries(layoutInfo.rowTop || {});
+    if (!entries.length) return 0;
+    let best = Number(entries[0][0]), bestDist = Infinity;
+    entries.forEach(([y, px]) => {
+      const d = Math.abs(px - offsetTop);
+      if (d < bestDist) { bestDist = d; best = Number(y); }
+    });
+    return best;
+  }
+
+  function findFreeCell(col, row, occupied) {
+    for (let r = 1; r <= 8; r++) {
+      for (let dx = -r; dx <= r; dx++) {
+        for (let dy = -r; dy <= r; dy++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = col + dx, y = row + dy;
+          if (x < 0) continue;
+          if (!occupied(x, y)) return { x, y };
+        }
+      }
+    }
+    return null;
+  }
+
+  function dragTask(ev, grip) {
+    const el = grip.closest('.task');
+    const list = el && el.parentElement;
+    if (!el || !list) return;
+    const stageEl = el.closest('.stage');
+    const stageId = stageEl ? stageEl.dataset.stage : null;
+    const taskId = el.dataset.task;
+    const startY = ev.clientY;
+    let moved = false;
+    el.classList.add('task-dragging');
+    document.body.classList.add('dnd');
+
+    const onMove = (e) => {
+      if (!moved && Math.abs(e.clientY - startY) < 4) return;
+      moved = true;
+      const siblings = [...list.querySelectorAll('.task')].filter(n => n !== el);
+      let ref = null;
+      for (const s of siblings) {
+        const r = s.getBoundingClientRect();
+        if (e.clientY < r.top + r.height / 2) { ref = s; break; }
+      }
+      if (ref) list.insertBefore(el, ref);
+      else list.appendChild(el);
+      e.preventDefault();
+    };
+
+    const onUp = () => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
+      el.classList.remove('task-dragging');
+      document.body.classList.remove('dnd');
+      if (!moved) return;
+
+      const order = [...list.querySelectorAll('.task')].map(n => n.dataset.task);
+      commit(st => {
+        const stage = st.stages.find(s => s.id === stageId);
+        if (!stage) return;
+        const pos = new Map(order.map((id, i) => [id, i]));
+        stage.tasks.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 999) - (pos.has(b.id) ? pos.get(b.id) : 999));
+        const movedTask = stage.tasks.find(t => t.id === taskId);
+        logEvent(st, 'move', `Задача «${movedTask ? movedTask.title : taskId}» перемещена внутри этапа «${stage.title}»`);
+      });
+    };
+
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    const stageHandle = e.target.closest('[data-drag-stage]');
+    if (stageHandle && e.button === 0) { e.preventDefault(); dragStage(e, stageHandle); return; }
+    const taskHandle = e.target.closest('[data-drag-task]');
+    if (taskHandle && e.button === 0) { e.preventDefault(); dragTask(e, taskHandle); }
+  });
 
   /* ---------- добавление этапов ---------- */
   function addRelative(stageId, dir) {
