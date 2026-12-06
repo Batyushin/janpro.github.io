@@ -141,6 +141,21 @@
   .hitem .body b{color:#fff;font-weight:600}
   .hitem .detail{display:block;color:var(--muted);margin-top:4px;font-size:13.5px;white-space:pre-wrap}
 
+
+  .auth-screen{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;
+    background:radial-gradient(900px 500px at 50% 0%, rgba(120,20,10,.35), transparent 70%), rgba(8,8,10,.97)}
+  .auth-screen[hidden]{display:none}
+  .auth-card{width:min(460px,94vw);background:#131318;border:1px solid var(--line);border-radius:20px;
+    padding:34px 30px;text-align:center;box-shadow:0 40px 90px -40px #000}
+  .auth-card h2{font-size:24px;font-weight:800;margin:14px 0 10px}
+  .auth-card p{color:var(--muted);font-size:15px;line-height:1.6;margin-bottom:22px}
+  .auth-card .btn-github{width:100%;justify-content:center;font-size:16px;padding:14px 18px;display:flex;align-items:center;gap:10px}
+  .auth-error{margin-top:14px;color:#ff8a8a;font-size:13.5px;line-height:1.5}
+  .user-chip{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);
+    border:1px solid var(--line);border-radius:99px;padding:6px 12px}
+  .user-chip b{color:#fff;font-weight:600}
+  @media (max-width:900px){ .auth-card{padding:26px 20px} }
+
   /* ---------- модалка ---------- */
   dialog{
     border:1px solid #2e2e3a;border-radius:18px;background:#141419;color:var(--text);
@@ -179,6 +194,20 @@
 </style>
 </head>
 <body>
+
+<div id="authScreen" class="auth-screen" hidden>
+  <div class="auth-card">
+    <div class="eyebrow">Пайплайн разработки</div>
+    <h2>Вход для команды</h2>
+    <p>Доступ только у участников проекта. Войдите через GitHub — страница откроется сразу после этого.</p>
+    <button id="btnLogin" class="primary btn-github">
+      <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      Войти через GitHub
+    </button>
+    <div id="authError" class="auth-error" hidden></div>
+  </div>
+</div>
+
 <div class="wrap">
 
   <header class="top">
@@ -196,6 +225,8 @@
       <button id="btnExport" class="ghost">Экспорт JSON</button>
       <button id="btnImport" class="ghost">Импорт</button>
       <input id="fileInput" type="file" accept="application/json" hidden>
+      <span id="userChip" class="user-chip" hidden></span>
+      <button id="btnLogout" class="ghost" hidden>Выйти</button>
       <button id="btnReset" class="danger ghost">Сбросить к примеру</button>
     </div>
   </header>
@@ -397,16 +428,30 @@
       });
   }
 
-  async function boot() {
-    state = readLocal() || seed();
-    render(); mirror();
+  let appStarted = false;
 
-    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
-      setSync('локально', 'warn');
-      return;
+  function showLogin(message) {
+    const screen = $('#authScreen');
+    if (screen) screen.hidden = false;
+    const chip = $('#userChip'); if (chip) chip.hidden = true;
+    const out = $('#btnLogout'); if (out) out.hidden = true;
+    if (message) {
+      const err = $('#authError');
+      if (err) { err.hidden = false; err.textContent = message; }
     }
+  }
+
+  async function startApp(user) {
+    if (appStarted) return;
+    appStarted = true;
+    const screen = $('#authScreen'); if (screen) screen.hidden = true;
+
+    const login = user?.user_metadata?.user_name || user?.user_metadata?.preferred_username || user?.email || '';
+    const chip = $('#userChip');
+    if (chip) { chip.hidden = false; chip.innerHTML = 'вы вошли как <b>' + esc(login) + '</b>'; }
+    const out = $('#btnLogout'); if (out) out.hidden = false;
+
     try {
-      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       const row = await pullRow();
       if (!row) {
         const { error } = await sb.from('pipeline').insert({ id: ROW_ID, data: state, rev: 1 });
@@ -420,10 +465,48 @@
       subscribe();
       setSync('синхронизировано', 'ok');
     } catch (err) {
-      console.warn('Общая база недоступна, работаю локально:', err);
-      sb = null;
-      setSync('локально', 'warn');
+      console.warn('Не удалось загрузить общее состояние:', err);
+      setSync('нет доступа к базе', 'warn');
+      appStarted = false;
     }
+  }
+
+  async function boot() {
+    state = readLocal() || seed();
+    render(); mirror();
+
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      setSync('локально', 'warn');
+      return;
+    }
+
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    $('#btnLogin').addEventListener('click', async () => {
+      const err = $('#authError'); if (err) { err.hidden = true; }
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'github',
+        options: { redirectTo: window.location.origin + window.location.pathname }
+      });
+      if (error) showLogin('Не удалось начать вход: ' + error.message);
+    });
+
+    $('#btnLogout').addEventListener('click', async () => {
+      await sb.auth.signOut();
+      window.location.reload();
+    });
+
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) {
+      startApp(data.session.user);
+    } else {
+      showLogin();
+    }
+
+    sb.auth.onAuthStateChange((event, session) => {
+      if (session) startApp(session.user);
+      else showLogin();
+    });
   }
 
   /* ---------- рендер ---------- */
