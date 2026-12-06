@@ -66,6 +66,14 @@
   }
   .stage.done{opacity:.66;background:#0f0f13}
   .stage.done:hover{opacity:.9}
+  .stage-del{
+    position:absolute;top:9px;right:9px;width:26px;height:26px;padding:0;border-radius:8px;
+    display:grid;place-items:center;font-size:14px;line-height:1;background:transparent;
+    border:1px solid transparent;color:var(--dim);opacity:0;transition:.15s;z-index:7;
+  }
+  .stage:hover .stage-del{opacity:1}
+  .stage-del:hover{color:#ff8a8a;border-color:rgba(255,45,45,.45);background:rgba(255,45,45,.08)}
+  .stage-head{padding-right:26px}
   .stage-head{display:flex;align-items:flex-start;gap:10px}
   .num{
     flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
@@ -538,6 +546,7 @@
       <button class="add-node down" data-add-to="${stage.id}" data-add-dir="down" title="Добавить этап ниже (ответвление)">+</button>
       <button class="add-node left" data-add-to="${stage.id}" data-add-dir="left" title="Вставить этап перед этим">+</button>
       <button class="add-node right" data-add-to="${stage.id}" data-add-dir="right" title="Добавить этап после этого">+</button>
+      <button class="stage-del" data-del-stage="${stage.id}" title="Удалить этап">✕</button>
       <div class="stage-head">
         <div class="num">${state.stages.indexOf(stage) + 1}</div>
         <h2 contenteditable="true" spellcheck="false" data-edit-stage="${stage.id}">${esc(stage.title)}</h2>
@@ -720,6 +729,31 @@
     const addBtn = e.target.closest('[data-add-dir]');
     if (addBtn) {
       addRelative(addBtn.dataset.addTo, addBtn.dataset.addDir);
+      return;
+    }
+
+    const delStageBtn = e.target.closest('[data-del-stage]');
+    if (delStageBtn) {
+      const stageId = delStageBtn.dataset.delStage;
+      const stage = state.stages.find(s => s.id === stageId);
+      if (!stage) return;
+      const kids = state.stages.filter(s => s.parent === stageId);
+      const taskCount = stage.tasks.length;
+      const lines = [`Удалить этап «${stage.title}»?`];
+      if (taskCount) lines.push(`Задач в нём: ${taskCount} — будут удалены вместе с подзадачами и комментариями.`);
+      if (kids.length) lines.push(`Вложенных этапов: ${kids.length} (${kids.map(k => '«' + k.title + '»').join(', ')}) — останутся на схеме и подключатся к предыдущему этапу.`);
+      if (!confirm(lines.join(NL))) return;
+      commit(st => {
+        const idx = st.stages.findIndex(s => s.id === stageId);
+        if (idx < 0) return;
+        const removed = st.stages[idx];
+        st.stages.splice(idx, 1);
+        st.stages.forEach(s => {
+          if (s.parent === stageId) s.parent = removed.parent || null;
+          if (s.y === removed.y && s.x > removed.x) s.x -= 1;
+        });
+        logEvent(st, 'add', `Этап «${removed.title}» удалён`);
+      });
       return;
     }
 
