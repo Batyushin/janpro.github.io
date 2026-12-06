@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пайплайн разработки — универсальный датчик</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root{
+    --bg:#0a0a0c; --panel:#121216; --panel-2:#17171d; --line:#26262f;
+    --text:#eef0f5; --muted:#a3a3b4; --dim:#78788a;
+    --accent:#ff2d2d; --ok:#2fbf71; --warn:#f5a524;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:400 17px/1.55 'Inter','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    padding:26px 22px 70px; min-height:100vh;
+  }
+  .wrap{max-width:1560px;margin:0 auto}
+
+  /* ---------- шапка ---------- */
+  .top{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:space-between;margin-bottom:24px}
+  .brand{display:flex;flex-direction:column;gap:6px}
+  .eyebrow{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700}
+  h1{font-size:29px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+  .now{display:flex;align-items:center;gap:9px;font-size:16px;color:var(--muted);margin-top:2px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+  .controls{display:flex;gap:9px;flex-wrap:wrap}
+  button{font:inherit;font-size:15px;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);padding:10px 15px;transition:.18s}
+  button:hover{border-color:#3a3a47;background:#1d1d25}
+  button.primary{background:rgba(255,45,45,.14);border-color:rgba(255,45,45,.4)}
+  button.primary:hover{background:var(--accent);border-color:var(--accent)}
+  button.ghost{background:transparent}
+  button.danger:hover{border-color:rgba(255,45,45,.5);color:#ff8080}
+
+  .sync{font-size:12.5px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--dim);margin-left:10px;white-space:nowrap}
+  .sync.ok{color:var(--ok);border-color:rgba(47,191,113,.4);background:rgba(47,191,113,.08)}
+  .sync.warn{color:var(--warn);border-color:rgba(245,165,36,.4);background:rgba(245,165,36,.08)}
+  .progress{display:flex;align-items:center;gap:12px;margin-top:12px;min-width:300px}
+  .bar{height:6px;flex:1;background:#1e1e26;border-radius:99px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,#ff2d2d,#ff7a45);border-radius:99px;transition:width .35s}
+  .progress span{font-size:14px;color:var(--muted);white-space:nowrap}
+
+  /* ---------- пайплайн ---------- */
+  .pipeline{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:8px 2px 20px;scrollbar-width:thin}
+  .stage{
+    flex:0 0 360px;align-self:stretch;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px;display:flex;flex-direction:column;gap:12px;
+    transition:.2s;position:relative;
+  }
+  .stage.active{border-color:rgba(255,45,45,.55);box-shadow:0 0 0 1px rgba(255,45,45,.18),0 12px 30px -18px rgba(255,45,45,.7);background:#151317}
+  .stage.done{opacity:.68;background:#0f0f13}
+  .stage.done:hover{opacity:.9}
+  .stage-head{display:flex;align-items:flex-start;gap:10px}
+  .num{
+    flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+    font-size:14px;font-weight:800;background:#1d1d25;border:1px solid var(--line);color:var(--muted)
+  }
+  .stage.active .num{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stage.done .num{background:rgba(47,191,113,.16);border-color:rgba(47,191,113,.4);color:var(--ok)}
+  .stage h2{font-size:17px;font-weight:700;line-height:1.3;flex:1;outline:none;border-radius:6px;padding:2px 3px}
+  .stage h2:focus{background:#1d1d25;box-shadow:0 0 0 2px rgba(255,45,45,.3)}
+  .stage h2:hover{background:#1a1a21}
+  .meta{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--dim);padding-left:40px}
+  .chip{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;font-weight:800;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  .chip.done{color:var(--ok);border-color:rgba(47,191,113,.35);background:rgba(47,191,113,.1)}
+  .chip.active{color:#ff6b6b;border-color:rgba(255,45,45,.35);background:rgba(255,45,45,.1)}
+
+  .tasks{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;align-content:flex-start}
+  .task{border-radius:11px;padding:9px 9px;transition:.15s;border:1px solid transparent}
+  .task:hover{background:#17171e;border-color:#242430}
+  .task-row{display:flex;align-items:flex-start;gap:10px}
+  .tick{
+    flex:0 0 auto;width:22px;height:22px;margin-top:1px;border-radius:7px;border:1px solid #45454f;
+    background:#0e0e12;display:grid;place-items:center;cursor:pointer;color:transparent;font-size:14px;transition:.15s
+  }
+  .tick:hover{border-color:var(--ok)}
+  .task.done .tick{background:var(--ok);border-color:var(--ok);color:#04120a}
+  .task-title{flex:1;font-size:16px;line-height:1.4;outline:none;border-radius:5px;padding:1px 3px;word-break:break-word}
+  .task-title:focus{background:#1d1d25;box-shadow:0 0 0 2px rgba(255,45,45,.3)}
+  .task.done .task-title{color:var(--muted);text-decoration:line-through;text-decoration-color:#54546a}
+  .tmeta{font-size:12.5px;color:var(--dim);margin-left:32px;margin-top:2px;display:flex;gap:9px;align-items:center}
+  .tmeta b{font-weight:700;color:#a9a9bd}
+  .task-tools{display:flex;gap:2px;opacity:0;transition:.15s}
+  .task:hover .task-tools,.task:focus-within .task-tools{opacity:1}
+  .task-tools button{padding:3px 6px;font-size:16px;line-height:1;background:transparent;border-color:transparent;color:var(--dim)}
+  .task-tools button:hover{color:#fff;background:#25252f}
+
+  .subs{margin:6px 0 3px 32px;display:flex;flex-direction:column;gap:5px}
+  .sub{display:flex;align-items:flex-start;gap:9px;font-size:14.5px;color:#d6d8e4}
+  .sub .tick{width:17px;height:17px;border-radius:5px;font-size:11px;margin-top:2px;border-color:#50505d}
+  .sub.done span{text-decoration:line-through;text-decoration-color:#7a7a8f;color:#a2a2b6}
+  .sub.done .sub-no{text-decoration:none;color:#6f6f82}
+  .sub.done .tick{background:var(--ok);border-color:var(--ok);color:#04120a}
+  .sub-no{color:var(--dim);font-variant-numeric:tabular-nums;min-width:28px;font-size:13px;margin-top:2px}
+
+  .notes{display:flex;flex-direction:column;gap:5px;margin:6px 0 3px 32px}
+  .note{font-size:13.5px;color:#c3c4d4;background:#15151b;border-left:2px solid #3a3a48;border-radius:0 7px 7px 0;padding:7px 10px;white-space:pre-wrap;word-break:break-word}
+  .note b{color:#e7e7f0;font-weight:600}
+  .note .t{color:var(--dim);font-size:12px}
+
+  .add-task{display:flex;gap:7px;margin-top:4px}
+  .add-task input{
+    flex:1;background:#0e0e12;border:1px solid var(--line);border-radius:9px;color:var(--text);
+    padding:9px 11px;font:inherit;font-size:14.5px;outline:none
+  }
+  .add-task input:focus{border-color:#3d3d4b}
+  .add-task button{padding:9px 12px;font-size:14px}
+
+  .gap{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:0 4px}
+  .ins{
+    margin-top:26px;width:30px;height:30px;padding:0;border-radius:50%;font-size:17px;line-height:1;
+    color:var(--dim);border:1px dashed #34343f;background:transparent;display:grid;place-items:center
+  }
+  .ins:hover{color:#ff8080;border-color:rgba(255,45,45,.55);background:rgba(255,45,45,.06)}
+  .arrow{display:grid;place-items:center;color:#3b3b49;font-size:22px;user-select:none}
+  .arrow.done{color:var(--ok)}
+
+  .add-stage{
+    flex:0 0 250px;border:1px dashed #2c2c36;border-radius:var(--radius);display:grid;place-items:center;
+    color:var(--dim);background:transparent;min-height:130px;font-size:15px
+  }
+  .add-stage:hover{border-color:rgba(255,45,45,.45);color:#ff8080;background:rgba(255,45,45,.04)}
+
+  /* ---------- история ---------- */
+  .history{margin-top:28px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .history h3{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
+  .history h3 button{padding:6px 11px;font-size:13px;text-transform:none;letter-spacing:0}
+  .hlist{display:flex;flex-direction:column;gap:0}
+  .hitem{display:flex;gap:12px;padding:11px 0;border-top:1px solid #1c1c24;font-size:14.5px;align-items:flex-start}
+  .hitem:first-child{border-top:none}
+  .hitem .when{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px;padding-top:1px;min-width:104px}
+  .hitem .kind{font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:800;padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .kind.done{color:var(--ok);border-color:rgba(47,191,113,.35)}
+  .kind.move{color:var(--warn);border-color:rgba(245,165,36,.35)}
+  .kind.add{color:#7aa2f7;border-color:rgba(122,162,247,.3)}
+  .kind.note{color:#c38fff;border-color:rgba(195,143,255,.3)}
+  .hitem .body{flex:1;color:#d5d6e2}
+  .hitem .body b{color:#fff;font-weight:600}
+  .hitem .detail{display:block;color:var(--muted);margin-top:4px;font-size:13.5px;white-space:pre-wrap}
+
+  /* ---------- модалка ---------- */
+  dialog{
+    border:1px solid #2e2e3a;border-radius:18px;background:#141419;color:var(--text);
+    padding:0;width:min(620px,94vw);box-shadow:0 40px 80px -30px #000
+  }
+  dialog::backdrop{background:rgba(0,0,0,.66);backdrop-filter:blur(3px)}
+  .dlg{padding:24px;display:flex;flex-direction:column;gap:16px}
+  .dlg h3{font-size:20px;font-weight:800}
+  .dlg .sub{color:var(--muted);font-size:14.5px;margin-top:-9px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:700}
+  .field input,.field select,.field textarea{
+    background:#0e0e12;border:1px solid var(--line);border-radius:10px;color:var(--text);
+    padding:11px 12px;font:inherit;font-size:15px;outline:none;resize:vertical
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:#3d3d4b}
+  .field textarea{min-height:64px}
+  .hint{font-size:13px;color:var(--dim)}
+  .dlg footer{display:flex;justify-content:flex-end;gap:10px;margin-top:2px}
+
+  .empty{color:var(--dim);font-size:14px;padding:8px 0}
+
+  @media (max-width:900px){
+    body{padding:16px 13px 44px;font-size:16px}
+    h1{font-size:23px}
+    .pipeline{flex-direction:column;overflow:visible}
+    .stage{flex:1 1 auto}
+    .gap{flex-direction:row;width:100%;justify-content:center;padding:2px 0}
+    .ins{margin-top:0}
+    .arrow{transform:rotate(90deg)}
+    .add-stage{flex:1 1 auto;min-height:70px}
+    .task-tools{opacity:1}
+    .progress{min-width:0;width:100%}
+    .history h3{flex-wrap:wrap;gap:8px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="eyebrow">Пайплайн разработки</div>
+      <h1>Универсальный датчик — температура · влажность · присутствие · CO₂</h1>
+      <div class="now"><span class="dot"></span><span id="nowText">…</span><span id="syncBadge" class="sync">подключение…</span></div>
+      <div class="hint" style="margin-top:4px">Галочка закрывает задачу, этап закроется сам · ⇄ — вернуть или перебросить задачу · ＋ подзадача · 💬 комментарий</div>
+      <div class="progress">
+        <div class="bar"><i id="barFill" style="width:0%"></i></div>
+        <span id="progressText">0 из 0 задач</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="btnExport" class="ghost">Экспорт JSON</button>
+      <button id="btnImport" class="ghost">Импорт</button>
+      <input id="fileInput" type="file" accept="application/json" hidden>
+      <button id="btnReset" class="danger ghost">Сбросить к примеру</button>
+    </div>
+  </header>
+
+  <div class="pipeline" id="pipeline"></div>
+
+  <section class="history">
+    <h3>История <button id="btnClearHistory" class="ghost">Очистить</button></h3>
+    <div class="hlist" id="historyList"></div>
+  </section>
+
+</div>
+
+<dialog id="moveDialog">
+  <form method="dialog" class="dlg" id="moveForm">
+    <h3>Вернуть или перебросить задачу</h3>
+    <div class="sub" id="mvTaskTitle">—</div>
+
+    <div class="field">
+      <label for="mvStage">Куда переместить</label>
+      <select id="mvStage"></select>
+    </div>
+    <div class="field">
+      <label for="mvExpected">Ожидаемый результат</label>
+      <textarea id="mvExpected" placeholder="Что должно было получиться на текущем этапе"></textarea>
+    </div>
+    <div class="field">
+      <label for="mvActual">Фактический результат</label>
+      <textarea id="mvActual" placeholder="Что получилось на самом деле"></textarea>
+    </div>
+    <div class="field">
+      <label for="mvComment">Комментарий</label>
+      <textarea id="mvComment" placeholder="Почему возвращаем, что нужно исправить"></textarea>
+    </div>
+    <div class="hint">Перемещение попадёт в историю — будет видно, откуда, куда и почему.</div>
+    <footer>
+      <button value="cancel" class="ghost">Отмена</button>
+      <button value="ok" class="primary" id="mvOk">Переместить</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="noteDialog">
+  <form method="dialog" class="dlg" id="noteForm">
+    <h3>Комментарий к задаче</h3>
+    <div class="sub" id="ndTaskTitle">—</div>
+    <div class="field">
+      <label for="ndText">Комментарий</label>
+      <textarea id="ndText" placeholder="Например: первое тестирование — ожидали ±0.3 °C, получили ±0.8 °C" style="min-height:90px"></textarea>
+    </div>
+    <footer>
+      <button value="cancel" class="ghost">Отмена</button>
+      <button value="ok" class="primary">Добавить</button>
+    </footer>
+  </form>
+</dialog>
+
+<script src="vendor/supabase.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- конфигурация ---------- */
+  const SUPABASE_URL = 'https://bbivukxiuyaqfhqlgugk.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_xghNrDUKahApgJhdkiHnJQ_VelE9lWr';
+  const ROW_ID = 'main';
+  const LS_KEY = 'janpro-pipeline-v1';
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const now = () => Date.now();
+  const fmtTime = (ts) => new Date(ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const esc = (v) => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* ---------- начальные данные ---------- */
+  const seed = () => ({
+    project: 'Универсальный датчик',
+    stages: [
+      { id: 's1', title: 'Концепция и ТЗ', tasks: [
+        { id: uid(), title: 'Требования к датчику (T, RH, присутствие, CO₂)', done: true, subs: [], notes: [] },
+        { id: uid(), title: 'Выбор сенсоров и контроллера', done: true, subs: [], notes: [] },
+        { id: uid(), title: 'Согласование объёма работ с командой', done: true, subs: [], notes: [] }
+      ]},
+      { id: 's2', title: 'Схемотехника и печатная плата', tasks: [
+        { id: uid(), title: 'Принципиальная схема', done: true, subs: [], notes: [] },
+        { id: uid(), title: 'Разводка печатной платы', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Заказ пробной партии плат', done: false, subs: [], notes: [] }
+      ]},
+      { id: 's3', title: 'Корпус и внешний вид', tasks: [
+        { id: uid(), title: 'Эскизы и 3D-модель корпуса', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Прототип корпуса на 3D-принтере', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Согласование материалов и цвета', done: false, subs: [], notes: [] }
+      ]},
+      { id: 's4', title: 'Прототип и монтаж сенсоров', tasks: [
+        { id: uid(), title: 'Пайка первого образца', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Монтаж сенсоров на плату', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Первое включение и проверка питания', done: false, subs: [], notes: [] }
+      ]},
+      { id: 's5', title: 'Прошивка и интеграция', tasks: [
+        { id: uid(), title: 'Драйверы сенсоров', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Интеграция с Wiren Board / Zigbee', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Сценарии и автоматизации', done: false, subs: [], notes: [] }
+      ]},
+      { id: 's6', title: 'Тестирование', tasks: [
+        { id: uid(), title: 'Проверка точности измерений', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Климатические испытания', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Тесты интеграции и стабильности', done: false, subs: [], notes: [] }
+      ]},
+      { id: 's7', title: 'Подготовка к производству', tasks: [
+        { id: uid(), title: 'Технологический процесс сборки', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Поставщики и комплектующие', done: false, subs: [], notes: [] },
+        { id: uid(), title: 'Пилотная партия', done: false, subs: [], notes: [] }
+      ]}
+    ],
+    history: []
+  });
+
+  /* ---------- состояние ---------- */
+  let state = seed();
+  let rev = 0;
+  let sb = null;
+
+  const readLocal = () => {
+    try {
+      const d = JSON.parse(localStorage.getItem(LS_KEY));
+      return (d && Array.isArray(d.stages)) ? d : null;
+    } catch (e) { return null; }
+  };
+  const mirror = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} };
+
+  const setSync = (text, cls) => {
+    const el = $('#syncBadge');
+    if (el) { el.textContent = text; el.className = 'sync' + (cls ? ' ' + cls : ''); }
+  };
+
+  /* ---------- утилиты состояния ---------- */
+  const stageDone = (st) => st.tasks.length > 0 && st.tasks.every(t => t.done);
+  const activeStage = () => state.stages.find(s => !stageDone(s)) || null;
+  const locate = (st, taskId) => {
+    for (const stage of st.stages) {
+      const task = stage.tasks.find(x => x.id === taskId);
+      if (task) return { stage, task };
+    }
+    return null;
+  };
+  const logEvent = (st, kind, text, detail) => {
+    st.history.unshift({ id: uid(), ts: now(), kind, text, detail: detail || '' });
+  };
+
+  /* ---------- синхронизация ---------- */
+  async function pullRow() {
+    const { data, error } = await sb.from('pipeline').select('data,rev').eq('id', ROW_ID).maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  async function push(mutator) {
+    if (!sb) return false;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const nextRev = rev + 1;
+      const { data, error } = await sb.from('pipeline')
+        .update({ data: state, rev: nextRev, updated_at: new Date().toISOString() })
+        .eq('id', ROW_ID).eq('rev', rev).select('rev');
+      if (!error && data && data.length) { rev = nextRev; return true; }
+      // кто-то успел раньше — забираем свежее состояние и повторяем свою правку
+      const fresh = await pullRow();
+      if (!fresh) return false;
+      state = fresh.data;
+      rev = fresh.rev;
+      if (mutator) mutator(state);
+      render(); mirror();
+    }
+    return false;
+  }
+
+  function commit(mutator) {
+    mutator(state);
+    render(); mirror();
+    if (!sb) { setSync('локально', 'warn'); return; }
+    setSync('сохраняю…');
+    push(mutator).then(ok => setSync(ok ? 'синхронизировано' : 'нет связи', ok ? 'ok' : 'warn'));
+  }
+
+  function subscribe() {
+    sb.channel('pipeline-' + ROW_ID)
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'pipeline', filter: 'id=eq.' + ROW_ID },
+        (payload) => {
+          const row = payload.new;
+          if (!row || typeof row.rev !== 'number' || row.rev <= rev) return;
+          state = row.data;
+          rev = row.rev;
+          render(); mirror();
+          setSync('синхронизировано', 'ok');
+        })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') setSync('онлайн', 'ok');
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setSync('нет связи', 'warn');
+      });
+  }
+
+  async function boot() {
+    state = readLocal() || seed();
+    render(); mirror();
+
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      setSync('локально', 'warn');
+      return;
+    }
+    try {
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      const row = await pullRow();
+      if (!row) {
+        const { error } = await sb.from('pipeline').insert({ id: ROW_ID, data: state, rev: 1 });
+        if (error) throw error;
+        rev = 1;
+      } else {
+        state = row.data;
+        rev = row.rev;
+      }
+      render(); mirror();
+      subscribe();
+      setSync('синхронизировано', 'ok');
+    } catch (err) {
+      console.warn('Общая база недоступна, работаю локально:', err);
+      sb = null;
+      setSync('локально', 'warn');
+    }
+  }
+
+  /* ---------- рендер ---------- */
+  function render() {
+    const active = activeStage();
+    const total = state.stages.reduce((n, s) => n + s.tasks.length, 0);
+    const done = state.stages.reduce((n, s) => n + s.tasks.filter(t => t.done).length, 0);
+    $('#barFill').style.width = total ? Math.round(done / total * 100) + '%' : '0%';
+    $('#progressText').textContent = `${done} из ${total} задач`;
+
+    if (active) {
+      const idx = state.stages.indexOf(active) + 1;
+      $('#nowText').textContent = `Сейчас: этап ${idx} — ${active.title}`;
+    } else {
+      $('#nowText').textContent = state.stages.length ? 'Все этапы закрыты — проект готов к производству' : 'Этапов пока нет';
+    }
+
+    const pipe = $('#pipeline');
+    pipe.innerHTML = '';
+    state.stages.forEach((stage, i) => {
+      if (i > 0) {
+        const gap = document.createElement('div');
+        gap.className = 'gap';
+        gap.innerHTML = `<button class="ins" data-ins="${i}" title="Вставить этап между этапами">+</button>`
+          + `<div class="arrow${stageDone(state.stages[i - 1]) ? ' done' : ''}">➜</div>`;
+        pipe.appendChild(gap);
+      }
+      pipe.appendChild(stageNode(stage));
+    });
+
+    const add = document.createElement('button');
+    add.className = 'add-stage';
+    add.textContent = '+ Добавить этап';
+    add.onclick = () => {
+      const title = prompt('Название нового этапа:', 'Новый этап');
+      if (!title || !title.trim()) return;
+      const clean = title.trim();
+      commit(st => {
+        st.stages.push({ id: uid(), title: clean, tasks: [] });
+        logEvent(st, 'add', `Добавлен этап «${clean}»`);
+      });
+    };
+    pipe.appendChild(add);
+
+    renderHistory();
+  }
+
+  function stageNode(stage) {
+    const isDone = stageDone(stage);
+    const isActive = !isDone && activeStage() === stage;
+    const el = document.createElement('div');
+    el.className = 'stage' + (isDone ? ' done' : '') + (isActive ? ' active' : '');
+    el.dataset.stage = stage.id;
+
+    const doneCount = stage.tasks.filter(t => t.done).length;
+    el.innerHTML = `
+      <div class="stage-head">
+        <div class="num">${state.stages.indexOf(stage) + 1}</div>
+        <h2 contenteditable="true" spellcheck="false" data-edit-stage="${stage.id}">${esc(stage.title)}</h2>
+      </div>
+      <div class="meta">
+        <span class="chip ${isDone ? 'done' : isActive ? 'active' : ''}">${isDone ? 'закрыт' : isActive ? 'в работе' : 'ожидает'}</span>
+        <span>${doneCount}/${stage.tasks.length}</span>
+      </div>
+      <div class="tasks" data-tasks="${stage.id}"></div>
+      <div class="add-task">
+        <input placeholder="+ задача" data-add="${stage.id}">
+        <button class="ghost" data-addbtn="${stage.id}">OK</button>
+      </div>
+    `;
+
+    const list = el.querySelector('[data-tasks]');
+    if (!stage.tasks.length) {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'Задач пока нет';
+      list.appendChild(e);
+    }
+    stage.tasks.forEach(t => list.appendChild(taskNode(stage, t)));
+
+    const input = el.querySelector(`[data-add="${stage.id}"]`);
+    const addBtn = el.querySelector(`[data-addbtn="${stage.id}"]`);
+    const commitAdd = () => {
+      const v = input.value.trim();
+      if (!v) return;
+      const stageId = stage.id;
+      commit(st => {
+        const target = st.stages.find(x => x.id === stageId);
+        if (!target) return;
+        target.tasks.push({ id: uid(), title: v, done: false, subs: [], notes: [] });
+        logEvent(st, 'add', `В этап «${target.title}» добавлена задача «${v}»`);
+      });
+    };
+    addBtn.onclick = commitAdd;
+    input.onkeydown = (e) => { if (e.key === 'Enter') commitAdd(); };
+
+    const h2 = el.querySelector('h2');
+    h2.addEventListener('blur', () => {
+      const v = h2.textContent.trim();
+      if (!v) { h2.textContent = stage.title; return; }
+      if (v === stage.title) return;
+      const stageId = stage.id;
+      commit(st => {
+        const target = st.stages.find(x => x.id === stageId);
+        if (target) { logEvent(st, 'add', `Этап переименован в «${v}»`); target.title = v; }
+      });
+    });
+    h2.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); h2.blur(); } });
+
+    return el;
+  }
+
+  function taskNode(stage, task) {
+    const el = document.createElement('div');
+    el.className = 'task' + (task.done ? ' done' : '');
+    el.dataset.task = task.id;
+
+    const subsHtml = task.subs.length ? `
+      <div class="subs">
+        ${task.subs.map((sub, i) => `
+          <div class="sub ${sub.done ? 'done' : ''}">
+            <div class="tick" data-togglesub="${sub.id}" title="Отметить подзадачу">✓</div>
+            <span class="sub-no">${i + 1}.</span>
+            <span>${esc(sub.title)}</span>
+          </div>`).join('')}
+      </div>` : '';
+
+    const metaBits = [];
+    if (task.subs.length) metaBits.push(`<b>${task.subs.filter(x => x.done).length}/${task.subs.length}</b> подзадач`);
+    if (task.notes.length) metaBits.push(`<b>${task.notes.length}</b> комм.`);
+    const metaHtml = metaBits.length ? `<div class="tmeta">${metaBits.join('<span style="color:#33333f">·</span>')}</div>` : '';
+
+    const notesHtml = task.notes.length ? `
+      <div class="notes">
+        ${task.notes.map(n => `<div class="note"><span class="t">${fmtTime(n.ts)}</span> — ${esc(n.text)}</div>`).join('')}
+      </div>` : '';
+
+    el.innerHTML = `
+      <div class="task-row">
+        <div class="tick" data-toggletask="${task.id}" title="Выполнено">✓</div>
+        <div class="task-title" contenteditable="true" spellcheck="false" data-edittask="${task.id}">${esc(task.title)}</div>
+        <div class="task-tools">
+          <button data-subtask="${task.id}" title="Добавить подзадачу">＋</button>
+          <button data-note="${task.id}" title="Комментарий">💬</button>
+          <button data-move="${task.id}" title="Переместить на другой этап">⇄</button>
+          <button data-del="${task.id}" title="Удалить">✕</button>
+        </div>
+      </div>
+      ${metaHtml}
+      ${subsHtml}
+      ${notesHtml}
+    `;
+
+    const title = el.querySelector('[data-edittask]');
+    title.addEventListener('blur', () => {
+      const v = title.textContent.trim();
+      if (!v) { title.textContent = task.title; return; }
+      if (v === task.title) return;
+      const taskId = task.id;
+      commit(st => {
+        const found = locate(st, taskId);
+        if (found) found.task.title = v;
+      });
+    });
+    title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); title.blur(); } });
+
+    return el;
+  }
+
+  function renderHistory() {
+    const list = $('#historyList');
+    if (!state.history.length) {
+      list.innerHTML = '<div class="empty">Пока пусто — здесь появятся все изменения.</div>';
+      return;
+    }
+    list.innerHTML = state.history.slice(0, 80).map(h => `
+      <div class="hitem">
+        <span class="when">${fmtTime(h.ts)}</span>
+        <span class="kind ${h.kind}">${({ done: 'готово', move: 'перемещение', add: 'новое', note: 'комментарий', start: 'старт' })[h.kind] || 'событие'}</span>
+        <span class="body">${esc(h.text)}${h.detail ? `<span class="detail">${esc(h.detail)}</span>` : ''}</span>
+      </div>`).join('');
+  }
+
+  /* ---------- действия ---------- */
+  document.addEventListener('click', (e) => {
+    const ins = e.target.closest('[data-ins]');
+    if (ins) {
+      const idx = Number(ins.dataset.ins);
+      const title = prompt('Название этапа, который встанет на это место:', 'Новый этап');
+      if (!title || !title.trim()) return;
+      const clean = title.trim();
+      commit(st => {
+        st.stages.splice(idx, 0, { id: uid(), title: clean, tasks: [] });
+        logEvent(st, 'add', `Добавлен этап «${clean}»`);
+      });
+      return;
+    }
+
+    const t = e.target.closest('[data-toggletask],[data-togglesub],[data-move],[data-note],[data-del],[data-subtask]');
+    if (!t) return;
+
+    if (t.dataset.toggletask) {
+      const taskId = t.dataset.toggletask;
+      commit(st => {
+        const found = locate(st, taskId);
+        if (!found) return;
+        const before = stageDone(found.stage);
+        found.task.done = !found.task.done;
+        found.task.subs.forEach(sub => { sub.done = found.task.done; });
+        if (found.task.done) {
+          logEvent(st, 'done', `Задача «${found.task.title}» выполнена`);
+          if (!before && stageDone(found.stage)) logEvent(st, 'done', `Этап «${found.stage.title}» закрыт — все задачи выполнены`);
+        } else {
+          logEvent(st, 'add', `Задача «${found.task.title}» снова открыта`);
+        }
+      });
+      return;
+    }
+
+    if (t.dataset.togglesub) {
+      const subId = t.dataset.togglesub;
+      commit(st => {
+        for (const stage of st.stages) {
+          for (const task of stage.tasks) {
+            const sub = task.subs.find(x => x.id === subId);
+            if (!sub) continue;
+            const before = stageDone(stage);
+            sub.done = !sub.done;
+            const allDone = task.subs.length > 0 && task.subs.every(x => x.done);
+            if (allDone && !task.done) {
+              task.done = true;
+              logEvent(st, 'done', `Задача «${task.title}» закрыта — все подзадачи выполнены`);
+            } else if (!allDone && task.done) {
+              task.done = false;
+            }
+            if (!before && stageDone(stage)) logEvent(st, 'done', `Этап «${stage.title}» закрыт — все задачи выполнены`);
+            return;
+          }
+        }
+      });
+      return;
+    }
+
+    if (t.dataset.subtask) {
+      const taskId = t.dataset.subtask;
+      const v = prompt('Подзадача (подэтап):', '');
+      if (!v || !v.trim()) return;
+      const clean = v.trim();
+      commit(st => {
+        const found = locate(st, taskId);
+        if (!found) return;
+        found.task.subs.push({ id: uid(), title: clean, done: false });
+        logEvent(st, 'add', `К задаче «${found.task.title}» добавлена подзадача «${clean}»`);
+      });
+      return;
+    }
+
+    if (t.dataset.note) {
+      const found = locate(state, t.dataset.note);
+      if (!found) return;
+      const dlg = $('#noteDialog');
+      dlg.dataset.task = t.dataset.note;
+      $('#ndTaskTitle').textContent = found.task.title;
+      $('#ndText').value = '';
+      dlg.showModal();
+      return;
+    }
+
+    if (t.dataset.move) {
+      const found = locate(state, t.dataset.move);
+      if (!found) return;
+      const sel = $('#mvStage');
+      sel.innerHTML = state.stages
+        .filter(s => s.id !== found.stage.id)
+        .map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('');
+      if (!sel.options.length) { alert('Других этапов нет — сначала добавьте этап.'); return; }
+      const dlg = $('#moveDialog');
+      dlg.dataset.task = t.dataset.move;
+      $('#mvTaskTitle').textContent = found.task.title;
+      $('#mvExpected').value = '';
+      $('#mvActual').value = '';
+      $('#mvComment').value = '';
+      dlg.showModal();
+      return;
+    }
+
+    if (t.dataset.del) {
+      const found = locate(state, t.dataset.del);
+      if (!found) return;
+      if (!confirm(`Удалить задачу «${found.task.title}»?`)) return;
+      const taskId = t.dataset.del;
+      const title = found.task.title;
+      commit(st => {
+        for (const stage of st.stages) {
+          const i = stage.tasks.findIndex(x => x.id === taskId);
+          if (i >= 0) { stage.tasks.splice(i, 1); logEvent(st, 'add', `Задача «${title}» удалена`); return; }
+        }
+      });
+    }
+  });
+
+  /* ---------- диалоги ---------- */
+  $('#noteForm').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value !== 'ok') return;
+    const taskId = $('#noteDialog').dataset.task;
+    const text = $('#ndText').value.trim();
+    if (!text) return;
+    commit(st => {
+      const found = locate(st, taskId);
+      if (!found) return;
+      found.task.notes.push({ id: uid(), ts: now(), text });
+      logEvent(st, 'note', `Комментарий к задаче «${found.task.title}»`, text);
+    });
+  });
+
+  $('#moveForm').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value !== 'ok') return;
+    const taskId = $('#moveDialog').dataset.task;
+    const targetId = $('#mvStage').value;
+    const expected = $('#mvExpected').value.trim();
+    const actual = $('#mvActual').value.trim();
+    const comment = $('#mvComment').value.trim();
+    if (!taskId || !targetId) return;
+
+    commit(st => {
+      let found = null;
+      for (const stage of st.stages) {
+        const i = stage.tasks.findIndex(x => x.id === taskId);
+        if (i >= 0) { found = { from: stage, task: stage.tasks.splice(i, 1)[0] }; break; }
+      }
+      const target = st.stages.find(s => s.id === targetId);
+      if (!found || !target) return;
+      found.task.done = false;
+      target.tasks.push(found.task);
+      const detail = [
+        expected && `Ожидали: ${expected}`,
+        actual && `Получили: ${actual}`,
+        comment && `Комментарий: ${comment}`
+      ].filter(Boolean).join(String.fromCharCode(10));
+      logEvent(st, 'move', `Задача «${found.task.title}» перемещена: «${found.from.title}» → «${target.title}»`, detail);
+    });
+  });
+
+  /* ---------- импорт / экспорт / сброс ---------- */
+  $('#btnExport').onclick = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `pipeline-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  $('#btnImport').onclick = () => $('#fileInput').click();
+  $('#fileInput').onchange = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const data = JSON.parse(r.result);
+        if (!Array.isArray(data.stages)) throw new Error('нет stages');
+        commit(st => {
+          Object.keys(st).forEach(k => delete st[k]);
+          Object.assign(st, data);
+          st.history = st.history || [];
+        });
+      } catch (err) {
+        alert('Не удалось прочитать файл: ' + err.message);
+      }
+    };
+    r.readAsText(f);
+  };
+
+  $('#btnReset').onclick = () => {
+    if (!confirm('Сбросить все данные к примеру? Текущие отметки и история пропадут у всех.')) return;
+    const fresh = seed();
+    commit(st => {
+      Object.keys(st).forEach(k => delete st[k]);
+      Object.assign(st, fresh);
+    });
+  };
+
+  $('#btnClearHistory').onclick = () => {
+    if (!confirm('Очистить историю?')) return;
+    commit(st => { st.history = []; });
+  };
+
+  boot();
+})();
+</script>
+</body>
+</html>
