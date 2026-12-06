@@ -13,18 +13,27 @@
     --radius:16px;
   }
   *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none !important}
+  html,body{height:100%}
   body{
     background:var(--bg); color:var(--text);
     font:400 17px/1.55 'Inter','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-    padding:26px 22px 60px; min-height:100vh;
+    padding:0; overflow:hidden;
   }
-  .wrap{max-width:1700px;margin:0 auto}
+  /* тёмные полосы прокрутки */
+  *{scrollbar-width:thin;scrollbar-color:#3a3a48 transparent}
+  ::-webkit-scrollbar{width:11px;height:11px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#2f2f3a;border-radius:8px;border:2px solid var(--bg)}
+  ::-webkit-scrollbar-thumb:hover{background:#3d3d4b}
+  ::-webkit-scrollbar-corner{background:transparent}
+  .app{height:100vh;display:flex;flex-direction:column;gap:10px;padding:14px 18px 0}
 
   /* ---------- шапка ---------- */
-  .top{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+  .top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between;flex:0 0 auto}
   .brand{display:flex;flex-direction:column;gap:6px}
   .eyebrow{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700}
-  h1{font-size:29px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+  h1{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
   .now{display:flex;align-items:center;gap:9px;font-size:16px;color:var(--muted);margin-top:2px}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
   .sync{font-size:12.5px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--dim);margin-left:10px;white-space:nowrap}
@@ -46,9 +55,10 @@
   .legend b{color:var(--muted);font-weight:600}
 
   /* ---------- холст ---------- */
+  .stage-area{position:relative;flex:1 1 auto;min-height:0}
   .pipe-wrap{
-    position:relative;overflow:auto;padding:6px 0 18px;
-    max-height:min(74vh,900px);border-radius:var(--radius);
+    position:absolute;inset:0;overflow:auto;padding:6px 2px 10px;
+    border-radius:var(--radius);
   }
   .canvas{position:relative}
   #edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
@@ -141,10 +151,30 @@
   .add-node.left{left:-14px;top:50%;transform:translateY(-50%)}
   .add-node.right{right:-14px;top:50%;transform:translateY(-50%)}
 
+  .hist-btn{
+    position:absolute;right:16px;bottom:16px;z-index:30;
+    padding:11px 16px;border-radius:12px;font-weight:700;font-size:14px;
+    background:rgba(20,20,26,.92);border:1px solid #333342;color:#e6e6ef;
+    box-shadow:0 14px 34px -16px #000;backdrop-filter:blur(8px);
+  }
+  .hist-btn:hover{border-color:var(--accent);color:#fff}
+  .hist-panel{
+    position:fixed;top:0;right:0;height:100vh;width:min(560px,94vw);z-index:70;
+    background:#0f0f13;border-left:1px solid #262630;
+    display:flex;flex-direction:column;
+    transform:translateX(101%);transition:transform .26s cubic-bezier(.4,0,.2,1);
+    box-shadow:-30px 0 70px -40px #000;
+  }
+  .hist-panel.open{transform:none}
+  .hist-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 18px 12px;border-bottom:1px solid #1c1c24}
+  .hist-head h3{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+  .hist-actions{display:flex;gap:8px}
+  .hist-actions button{padding:6px 11px;font-size:13px}
+  .hist-body{flex:1 1 auto;overflow:auto;padding:6px 18px 22px}
+  .hist-veil{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:65;opacity:0;pointer-events:none;transition:opacity .26s}
+  .hist-veil.open{opacity:1;pointer-events:auto}
+
   /* ---------- история ---------- */
-  .history{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
-  .history h3{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
-  .history h3 button{padding:6px 11px;font-size:13px;text-transform:none;letter-spacing:0}
   .hlist{display:flex;flex-direction:column;gap:0}
   .hitem{display:flex;gap:12px;padding:11px 0;border-top:1px solid #1c1c24;font-size:14.5px;align-items:flex-start}
   .hitem:first-child{border-top:none}
@@ -184,7 +214,10 @@
   .user-chip b{color:#fff;font-weight:600}
 
   @media (max-width:900px){
-    body{padding:16px 12px 40px;font-size:16px}
+    html,body{height:auto}
+    body{overflow:auto;padding:14px 12px 30px;font-size:16px}
+    .app{height:auto;padding:0}
+    .stage-area{height:70vh}
     h1{font-size:22px}
     .stage{width:320px}
     .pipe-wrap{max-height:none}
@@ -210,7 +243,7 @@
   </div>
 </div>
 
-<div class="wrap">
+<div class="app">
 
   <header class="top">
     <div class="brand">
@@ -238,18 +271,30 @@
     <span>наведите на этап: <b>+</b> сверху, снизу, слева, справа добавляет новый этап</span>
   </div>
 
-  <div class="pipe-wrap" id="pipeWrap">
-    <div class="canvas" id="canvas">
-      <svg id="edges"></svg>
+  <div class="stage-area">
+    <div class="pipe-wrap" id="pipeWrap">
+      <div class="canvas" id="canvas">
+        <svg id="edges"></svg>
+      </div>
     </div>
+    <button class="hist-btn" id="btnHistory">История</button>
   </div>
 
-  <section class="history">
-    <h3>История <button id="btnClearHistory" class="ghost">Очистить</button></h3>
-    <div class="hlist" id="historyList"></div>
-  </section>
-
 </div>
+
+<div class="hist-veil" id="histVeil"></div>
+<aside class="hist-panel" id="histPanel">
+  <div class="hist-head">
+    <h3>История</h3>
+    <div class="hist-actions">
+      <button id="btnClearHistory" class="ghost">Очистить</button>
+      <button id="btnCloseHistory" class="ghost" title="Закрыть">✕</button>
+    </div>
+  </div>
+  <div class="hist-body">
+    <div class="hlist" id="historyList"></div>
+  </div>
+</aside>
 
 <dialog id="moveDialog">
   <form method="dialog" class="dlg" id="moveForm">
@@ -1030,6 +1075,16 @@
       else showLogin();
     });
   }
+
+  /* панель истории */
+  const openHistory = (open) => {
+    $('#histPanel').classList.toggle('open', open);
+    $('#histVeil').classList.toggle('open', open);
+  };
+  $('#btnHistory').addEventListener('click', () => openHistory(true));
+  $('#btnCloseHistory').addEventListener('click', () => openHistory(false));
+  $('#histVeil').addEventListener('click', () => openHistory(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openHistory(false); });
 
   boot();
 })();
