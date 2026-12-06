@@ -184,6 +184,16 @@
   .kind.move{color:var(--warn);border-color:rgba(245,165,36,.35)}
   .kind.add{color:#7aa2f7;border-color:rgba(122,162,247,.3)}
   .kind.note{color:#c38fff;border-color:rgba(195,143,255,.3)}
+  .kind.del{color:#ff8080;border-color:rgba(255,45,45,.4)}
+  .hitem .restore{
+    flex:0 0 auto;align-self:center;padding:6px 11px;font-size:12.5px;font-weight:700;
+    border-radius:9px;border:1px solid rgba(47,191,113,.45);background:rgba(47,191,113,.1);color:#7fe0a8;
+    opacity:0;transition:.15s;
+  }
+  .hitem:hover .restore,.hitem:focus-within .restore{opacity:1}
+  @media (hover:none){ .hitem .restore{opacity:1} }
+  .hitem .restored{flex:0 0 auto;align-self:center;font-size:12px;color:var(--dim);white-space:nowrap}
+
   .hitem .body{flex:1;color:#d5d6e2}
   .hitem .detail{display:block;color:var(--muted);margin-top:4px;font-size:13.5px;white-space:pre-wrap}
 
@@ -424,8 +434,8 @@
     }
     return null;
   };
-  const logEvent = (st, kind, text, detail) => {
-    st.history.unshift({ id: uid(), ts: now(), kind, text, detail: detail || '' });
+  const logEvent = (st, kind, text, detail, extra) => {
+    st.history.unshift(Object.assign({ id: uid(), ts: now(), kind, text, detail: detail || '' }, extra || {}));
   };
 
   // Цвет зависит от уровня ветки: основная линия — красная,
@@ -506,8 +516,13 @@
     [...canvas.querySelectorAll('.stage')].forEach(n => n.remove());
     svg.innerHTML = '';
 
+    // порядок нумерации: сначала основная линия, затем ветки по уровню
+    const ordered = [...state.stages].sort((a, b) =>
+      (Math.abs(a.y) - Math.abs(b.y)) || (a.y - b.y) || (a.x - b.x));
+    const numOf = new Map(ordered.map((s, i) => [s.id, i + 1]));
+
     const nodes = state.stages.map(st => {
-      const el = stageNode(st);
+      const el = stageNode(st, numOf.get(st.id));
       canvas.appendChild(el);
       return { st, el, h: 0, left: 0, top: 0 };
     });
@@ -577,7 +592,7 @@
     return `M ${x1} ${y1} V ${mid} H ${x2} V ${y2}`;
   }
 
-  function stageNode(stage) {
+  function stageNode(stage, number) {
     const isDone = stageDone(stage);
     const isActive = !isDone && activeStage() === stage;
     const el = document.createElement('div');
@@ -593,7 +608,7 @@
       <button class="add-node right" data-add-to="${stage.id}" data-add-dir="right" title="Добавить этап после этого">+</button>
       <button class="stage-del" data-del-stage="${stage.id}" title="Удалить этап">✕</button>
       <div class="stage-head">
-        <div class="num">${state.stages.indexOf(stage) + 1}</div>
+        <div class="num">${number}</div>
         <h2 contenteditable="true" spellcheck="false" data-edit-stage="${stage.id}">${esc(stage.title)}</h2>
       </div>
       <div class="meta">
@@ -714,8 +729,13 @@
     list.innerHTML = state.history.slice(0, 80).map(h => `
       <div class="hitem">
         <span class="when">${fmtTime(h.ts)}</span>
-        <span class="kind ${h.kind}">${({ done: 'готово', move: 'перемещение', add: 'новое', note: 'комментарий', start: 'старт' })[h.kind] || 'событие'}</span>
+        <span class="kind ${h.kind}">${({ done: 'готово', move: 'перемещение', add: 'новое', note: 'комментарий', start: 'старт', del: 'удаление' })[h.kind] || 'событие'}</span>
         <span class="body">${esc(h.text)}${h.detail ? `<span class="detail">${esc(h.detail)}</span>` : ''}</span>
+        ${h.kind === 'del' && h.payload
+          ? (h.restored
+              ? '<span class="restored">восстановлено</span>'
+              : `<button class="restore" data-restore="${h.id}">Восстановить</button>`)
+          : ''}
       </div>`).join('');
   }
 
@@ -777,6 +797,32 @@
       return;
     }
 
+    const restoreBtn = e.target.closest('[data-restore]');
+    if (restoreBtn) {
+      const historyId = restoreBtn.dataset.restore;
+      commit(st => {
+        const entry = st.history.find(h => h.id === historyId);
+        if (!entry || !entry.payload || entry.restored) return;
+        const p = entry.payload;
+        let { x, y } = p;
+        if (st.stages.some(s => s.x === x && s.y === y)) {
+          st.stages.forEach(s => { if (s.y === y && s.x >= x) s.x += 1; });
+        }
+        const parentAlive = p.parent && st.stages.some(s => s.id === p.parent);
+        const restoredStage = Object.assign({}, JSON.parse(JSON.stringify(p.stage)), {
+          x, y, parent: parentAlive ? p.parent : null
+        });
+        st.stages.push(restoredStage);
+        (p.childIds || []).forEach(cid => {
+          const child = st.stages.find(s => s.id === cid);
+          if (child && child.parent === (p.parent || null)) child.parent = restoredStage.id;
+        });
+        entry.restored = true;
+        logEvent(st, 'add', `Этап «${restoredStage.title}» восстановлен`);
+      });
+      return;
+    }
+
     const delStageBtn = e.target.closest('[data-del-stage]');
     if (delStageBtn) {
       const stageId = delStageBtn.dataset.delStage;
@@ -788,16 +834,21 @@
       if (taskCount) lines.push(`Задач в нём: ${taskCount} — будут удалены вместе с подзадачами и комментариями.`);
       if (kids.length) lines.push(`Вложенных этапов: ${kids.length} (${kids.map(k => '«' + k.title + '»').join(', ')}) — останутся на схеме и подключатся к предыдущему этапу.`);
       if (!confirm(lines.join(NL))) return;
+      const childIds = state.stages.filter(s => s.parent === stageId).map(s => s.id);
       commit(st => {
         const idx = st.stages.findIndex(s => s.id === stageId);
         if (idx < 0) return;
         const removed = st.stages[idx];
+        const snapshot = JSON.parse(JSON.stringify(removed));
+        const pos = { x: removed.x, y: removed.y, parent: removed.parent || null };
         st.stages.splice(idx, 1);
         st.stages.forEach(s => {
           if (s.parent === stageId) s.parent = removed.parent || null;
           if (s.y === removed.y && s.x > removed.x) s.x -= 1;
         });
-        logEvent(st, 'add', `Этап «${removed.title}» удалён`);
+        logEvent(st, 'del', `Этап «${removed.title}» удалён`,
+          taskCount ? `Задач было: ${taskCount} — их можно вернуть вместе с этапом` : '',
+          { payload: { stage: snapshot, x: pos.x, y: pos.y, parent: pos.parent, childIds } });
       });
       return;
     }
