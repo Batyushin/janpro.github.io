@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Страница не индексируется и не публикуется в sitemap: доступна только по прямой ссылке -->
+    <meta name="robots" content="noindex, nofollow, noarchive">
+
+    <title>JanPro — электрощиты и умный дом под ключ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="site/styles.css">
+    <link rel="icon" type="image/x-icon" href="site/favicon.ico" />
+
+    <style>
+        /* Локальные стили только для этой страницы.
+           Общий site/styles.css не изменяется. */
+        .promo-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: .72rem;
+            font-weight: 700;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+            color: #9a9a9a;
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 999px;
+            padding: 6px 14px;
+            margin-bottom: 18px;
+            position: relative;
+            z-index: 4;
+        }
+        .promo-eyebrow::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 10px rgba(255, 0, 0, .8);
+        }
+
+        .promo-hero h1 {
+            font-size: clamp(1.75rem, 4.2vw, 2.7rem);
+            line-height: 1.15;
+            letter-spacing: -.02em;
+            font-weight: 900;
+            margin: 0 0 16px;
+            color: #fff;
+            position: relative;
+            z-index: 4;
+        }
+        .promo-hero .promo-lead {
+            font-size: 1.08rem;
+            line-height: 1.65;
+            color: var(--text-muted);
+            max-width: 720px;
+            position: relative;
+            z-index: 4;
+        }
+        .promo-hero .promo-lead b { color: #fff; }
+
+        .promo-cta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 26px;
+            position: relative;
+            z-index: 4;
+        }
+        .promo-cta-row .nav-btn { flex: none; }
+
+        .promo-section-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+            letter-spacing: -.01em;
+            margin: 0 0 4px;
+            color: #fff;
+            position: relative;
+            z-index: 4;
+        }
+        .promo-section-sub {
+            color: var(--text-muted);
+            font-size: .98rem;
+            margin: 0 0 22px;
+            position: relative;
+            z-index: 4;
+        }
+
+        .promo-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            width: 100%;
+            position: relative;
+            z-index: 4;
+        }
+        .promo-tile {
+            background: rgba(255, 255, 255, .03);
+            border: 1px solid rgba(255, 255, 255, .09);
+            border-radius: 16px;
+            padding: 22px 20px;
+            text-align: left;
+            transition: border-color .3s, background .3s, transform .3s;
+        }
+        .promo-tile:hover {
+            border-color: rgba(255, 0, 0, .45);
+            background: rgba(40, 15, 15, .45);
+            transform: translateY(-3px);
+        }
+        .promo-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 0, 0, .35);
+            background: rgba(255, 0, 0, .12);
+            color: #fff;
+            font-weight: 900;
+            font-size: .9rem;
+            margin-bottom: 14px;
+        }
+        .promo-tile h3 {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #fff;
+            margin: 0 0 8px;
+        }
+        .promo-tile p {
+            color: var(--text-muted);
+            font-size: .92rem;
+            line-height: 1.55;
+            margin: 0;
+        }
+
+        .promo-contact-list {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            width: 100%;
+            margin-top: 4px;
+            position: relative;
+            z-index: 4;
+        }
+        .promo-contact {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 20px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, .03);
+            border: 1px solid rgba(255, 255, 255, .09);
+            transition: border-color .3s, background .3s;
+        }
+        .promo-contact:hover {
+            border-color: rgba(255, 0, 0, .45);
+            background: rgba(40, 15, 15, .45);
+        }
+        .promo-contact span:first-child {
+            font-size: .7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.4px;
+            color: #8d8d8d;
+            font-weight: 700;
+        }
+        .promo-contact span:last-child {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #fff;
+            word-break: break-word;
+        }
+
+        @media (max-width: 900px) {
+            .promo-grid, .promo-contact-list { grid-template-columns: 1fr; }
+            .promo-cta-row { flex-direction: column; }
+            .promo-cta-row .nav-btn { width: 100%; }
+            .about-section { padding-bottom: 25px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-depth"></div>
+<div class="container">
+
+    <div id="header-container"></div>
+    <div id="menu-container"></div>
+
+    <!-- ========== ПЕРВЫЙ ЭКРАН ========== -->
+    <section class="card about-section promo-hero">
+
+        <div class="promo-eyebrow">Электрощиты · Умный дом</div>
+
+        <h1>Электрощиты и умный дом<br>под ключ — от проекта до запуска</h1>
+
+        <p class="promo-lead">
+            Собираем щиты для квартир и частных домов, проектируем системы умного дома
+            на <b>Wiren Board</b>, <b>Loxone</b> и Zigbee. Работаем с проектной документацией,
+            делаем маркировку, схемы и приёмку — с гарантией до трёх лет.
+        </p>
+
+        <div class="promo-cta-row">
+            <a href="https://t.me/JanPro59" target="_blank" rel="noopener" class="nav-btn btn-primary">
+                <span>Написать в Telegram</span>
+                <span class="btn-icon-arrow">➔</span>
+            </a>
+            <a href="https://wa.me/79824699434" target="_blank" rel="noopener" class="nav-btn btn-secondary">
+                <span>WhatsApp</span>
+            </a>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stat-val">15+</span>
+                <span class="stat-label">Лет опыта</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-val">500+</span>
+                <span class="stat-label">Проектов</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-val">до 3х лет</span>
+                <span class="stat-label">Гарантии</span>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- ========== ЧТО ДЕЛАЕМ ========== -->
+    <section class="card about-section">
+
+        <h2 class="promo-section-title">Что делаем</h2>
+        <p class="promo-section-sub">Три направления, с которыми к нам приходят чаще всего.</p>
+
+        <div class="promo-grid">
+            <div class="promo-tile">
+                <h3>Щиты для квартир</h3>
+                <p>Компактная компоновка, защита линий, УЗО и дифавтоматы, аккуратная сборка с маркировкой каждого модуля.</p>
+            </div>
+            <div class="promo-tile">
+                <h3>Щиты для частных домов</h3>
+                <p>Ввод и распределение, резервное питание, уличные линии, заземление и защита от перенапряжений.</p>
+            </div>
+            <div class="promo-tile">
+                <h3>Умный дом</h3>
+                <p>Wiren Board, Loxone и беспроводные решения на Zigbee: свет, климат, шторы, сценарии и удалённый доступ.</p>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- ========== КАК РАБОТАЕМ ========== -->
+    <section class="card about-section">
+
+        <h2 class="promo-section-title">Как проходит работа</h2>
+        <p class="promo-section-sub">Понятные этапы и один ответственный за результат.</p>
+
+        <div class="promo-grid">
+            <div class="promo-tile">
+                <div class="promo-num">1</div>
+                <h3>Задача и замеры</h3>
+                <p>Обсуждаем состав нагрузок и сценарии, смотрим объект или проект, фиксируем требования.</p>
+            </div>
+            <div class="promo-tile">
+                <div class="promo-num">2</div>
+                <h3>Проект и сборка</h3>
+                <p>Готовим схему и компоновку, согласуем состав оборудования, собираем щит в мастерской.</p>
+            </div>
+            <div class="promo-tile">
+                <div class="promo-num">3</div>
+                <h3>Монтаж и запуск</h3>
+                <p>Подключаем, проверяем линии, настраиваем сценарии умного дома и передаём документацию.</p>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- ========== КОНТАКТЫ ========== -->
+    <section class="card about-section">
+
+        <h2 class="promo-section-title">Связаться</h2>
+        <p class="promo-section-sub">Ответим на вопросы и подскажем, что подойдёт под вашу задачу.</p>
+
+        <div class="promo-contact-list">
+            <a href="https://t.me/JanPro59" target="_blank" rel="noopener" class="promo-contact">
+                <span>Telegram</span>
+                <span>@JanPro59</span>
+            </a>
+            <a href="https://wa.me/79824699434" target="_blank" rel="noopener" class="promo-contact">
+                <span>WhatsApp</span>
+                <span>+7 982 469-94-34</span>
+            </a>
+            <a href="mailto:jan.pro59@yandex.ru" class="promo-contact">
+                <span>E-mail</span>
+                <span>jan.pro59@yandex.ru</span>
+            </a>
+        </div>
+
+    </section>
+
+    <div id="footer-container"></div>
+
+</div>
+
+<script src="site/loader.js"></script>
+<script>
+    if (typeof initPage === 'function') {
+        initPage('promo');
+    }
+</script>
+
+</body>
+</html>
