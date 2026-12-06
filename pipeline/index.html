@@ -9,7 +9,7 @@
   :root{
     --bg:#0a0a0c; --panel:#121216; --panel-2:#17171d; --line:#26262f;
     --text:#eef0f5; --muted:#a3a3b4; --dim:#78788a;
-    --accent:#ff2d2d; --ok:#2fbf71; --warn:#f5a524;
+    --accent:#ff2d2d; --ok:#2fbf71; --warn:#f5a524; --ctrl:#f5a524;
     --radius:16px;
   }
   *{box-sizing:border-box;margin:0;padding:0}
@@ -79,10 +79,10 @@
   .stage-del{
     position:absolute;top:9px;right:9px;width:26px;height:26px;padding:0;border-radius:8px;
     display:grid;place-items:center;font-size:14px;line-height:1;background:transparent;
-    border:1px solid transparent;color:var(--dim);opacity:0;transition:.15s;z-index:7;
+    border:1px solid rgba(245,165,36,.28);color:var(--ctrl);opacity:.55;transition:.15s;z-index:7;
   }
-  .stage:hover .stage-del{opacity:1}
-  .stage-del:hover{color:#ff8a8a;border-color:rgba(255,45,45,.45);background:rgba(255,45,45,.08)}
+  .stage:hover .stage-del{opacity:1;border-color:rgba(245,165,36,.55);background:rgba(245,165,36,.08)}
+  .stage-del:hover{color:#ffd27a;border-color:var(--ctrl);background:rgba(245,165,36,.16)}
   .stage-head{padding-right:26px}
   .stage-head{display:flex;align-items:flex-start;gap:10px}
   .num{
@@ -102,11 +102,12 @@
   .stage .num{cursor:grab;user-select:none}
   .stage.dragging{opacity:.92;z-index:40;transition:none;box-shadow:0 30px 70px -30px #000,0 0 0 2px var(--nc)}
   .task-grip{
-    flex:0 0 auto;width:14px;margin-top:3px;color:#4a4a58;font-size:14px;line-height:1;
-    cursor:grab;opacity:0;transition:opacity .15s;user-select:none;
+    flex:0 0 auto;width:15px;margin-top:3px;color:var(--ctrl);font-size:15px;line-height:1;
+    cursor:grab;opacity:.55;transition:opacity .15s,color .15s;user-select:none;
   }
   .task:hover .task-grip{opacity:1}
-  @media (hover:none){ .task-grip{opacity:.5} }
+  .task-grip:hover{color:#ffd27a}
+  @media (hover:none){ .task-grip{opacity:.8} }
   .task.task-dragging{opacity:.6;border-color:rgba(255,45,45,.5);background:#1a1418}
   body.dnd,body.dnd *{cursor:grabbing !important;user-select:none !important}
   .tasks{display:flex;flex-direction:column;gap:4px;flex:1 1 auto}
@@ -124,10 +125,10 @@
   .task.done .task-title{color:var(--muted);text-decoration:line-through;text-decoration-color:#54546a}
   .tmeta{font-size:12.5px;color:var(--dim);margin-left:32px;margin-top:2px;display:flex;gap:9px;align-items:center}
   .tmeta b{font-weight:700;color:#a9a9bd}
-  .task-tools{display:flex;gap:2px;opacity:0;transition:.15s}
+  .task-tools{display:flex;gap:2px;opacity:.55;transition:.15s}
   .task:hover .task-tools,.task:focus-within .task-tools{opacity:1}
-  .task-tools button{padding:3px 6px;font-size:16px;line-height:1;background:transparent;border-color:transparent;color:var(--dim)}
-  .task-tools button:hover{color:#fff;background:#25252f}
+  .task-tools button{padding:3px 6px;font-size:16px;line-height:1;background:transparent;border-color:transparent;color:var(--ctrl);opacity:.75}
+  .task-tools button:hover{color:#1a1206;background:var(--ctrl);opacity:1}
 
   .subs{margin:6px 0 3px 32px;display:flex;flex-direction:column;gap:5px}
   .sub{display:flex;align-items:flex-start;gap:9px;font-size:14.5px;color:#d6d8e4}
@@ -150,12 +151,12 @@
   .add-node{
     position:absolute;width:28px;height:28px;padding:0;border-radius:50%;
     display:grid;place-items:center;font-size:16px;line-height:1;
-    background:#15151c;border:1px dashed #3a3a48;color:var(--dim);
-    opacity:.28;transition:opacity .15s, border-color .15s, color .15s;z-index:6;
+    background:#15151c;border:1px dashed rgba(245,165,36,.45);color:var(--ctrl);
+    opacity:.55;transition:opacity .15s, border-color .15s, color .15s, background .15s;z-index:6;
   }
   .stage:hover .add-node,.stage:focus-within .add-node{opacity:1}
-  .add-node{opacity:.28}
-  .add-node:hover{color:#fff;border-style:solid;border-color:var(--nc,var(--accent));background:#1d1d26}
+  .add-node{opacity:.55}
+  .add-node:hover{color:#1a1206;border-style:solid;border-color:var(--ctrl);background:var(--ctrl)}
   .add-node.up{top:-14px;left:50%;transform:translateX(-50%)}
   .add-node.down{bottom:-14px;left:50%;transform:translateX(-50%)}
   .add-node.left{left:-14px;top:50%;transform:translateY(-50%)}
@@ -181,6 +182,8 @@
   .hist-actions{display:flex;gap:8px;align-items:center}
   .hist-count{font-size:12.5px;color:var(--dim);margin-right:4px}
   .hist-actions button{padding:6px 11px;font-size:13px}
+  #btnCloseHistory{color:var(--ctrl);border-color:rgba(245,165,36,.35)}
+  #btnCloseHistory:hover{color:#1a1206;background:var(--ctrl);border-color:var(--ctrl)}
   .hist-body{flex:1 1 auto;overflow:auto;padding:6px 18px 22px}
   .hist-veil{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:65;opacity:0;pointer-events:none;transition:opacity .26s}
   .hist-veil.open{opacity:1;pointer-events:auto}
@@ -716,7 +719,7 @@
         <div class="task-title" contenteditable="true" spellcheck="false" data-edittask="${task.id}">${esc(task.title)}</div>
         <div class="task-tools">
           <button data-subtask="${task.id}" title="Добавить подзадачу">＋</button>
-          <button data-note="${task.id}" title="Комментарий">💬</button>
+          <button data-note="${task.id}" title="Комментарий">✎</button>
           <button data-move="${task.id}" title="Переместить на другой этап">⇄</button>
           <button data-del="${task.id}" title="Удалить">✕</button>
         </div>
