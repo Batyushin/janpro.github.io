@@ -149,6 +149,33 @@
   .note-del{position:absolute;top:3px;right:3px;margin:0;width:20px;height:20px;opacity:.35}
   .notes .note:hover .note-del{opacity:.8}
   .sub .sub-text{flex:1 1 auto;min-width:0}
+  .files{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px 32px}
+  .thumb{
+    width:92px;margin:0;position:relative;cursor:zoom-in;border-radius:9px;overflow:hidden;
+    border:1px solid #2a2a36;background:#0d0d11;transition:border-color .15s, transform .15s;
+  }
+  .thumb:hover{border-color:var(--ctrl);transform:translateY(-1px)}
+  .thumb img{display:block;width:92px;height:70px;object-fit:cover;background:#14141a}
+  .thumb img:not([src]){opacity:.25}
+  .thumb figcaption{
+    font-size:10.5px;color:var(--dim);padding:3px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .thumb-x{
+    position:absolute;top:3px;right:3px;width:19px;height:19px;padding:0;border-radius:6px;
+    display:grid;place-items:center;font-size:10px;line-height:1;cursor:pointer;
+    background:rgba(10,10,14,.82);border:1px solid rgba(245,165,36,.45);color:var(--ctrl);opacity:.75;
+  }
+  .thumb-x:hover{opacity:1;background:var(--ctrl);color:#1a1206}
+  .sub-files{display:inline-flex;gap:5px;margin-left:4px;vertical-align:middle}
+  .sub-thumb{position:relative;display:inline-block;cursor:zoom-in}
+  .sub-thumb img{width:26px;height:26px;object-fit:cover;border-radius:6px;border:1px solid #2a2a36;display:block;background:#14141a}
+  .sub-thumb .thumb-x{width:14px;height:14px;font-size:8px;top:-4px;right:-4px;border-radius:5px}
+  .mini-add{
+    flex:0 0 auto;width:22px;height:22px;padding:0;border-radius:6px;display:grid;place-items:center;
+    background:transparent;border:1px solid transparent;color:var(--ctrl);opacity:.5;transition:.15s;cursor:pointer;
+  }
+  .mini-add:hover{opacity:1;border-color:rgba(245,165,36,.55);background:rgba(245,165,36,.14)}
+  .task:hover .mini-add{opacity:.9}
   .notes{display:flex;flex-direction:column;gap:5px;margin:6px 0 3px 32px}
   .notes .note{font-size:13.5px;color:#c3c4d4;background:#15151b;border-left:2px solid #3a3a48;border-radius:0 7px 7px 0;padding:7px 10px;white-space:pre-wrap;word-break:break-word}
   .notes .note .t{color:var(--dim);font-size:12px}
@@ -294,6 +321,7 @@
       <button id="btnExport" class="ghost">Экспорт JSON</button>
       <button id="btnImport" class="ghost">Импорт</button>
       <input id="fileInput" type="file" accept="application/json" hidden>
+      <input id="photoInput" type="file" accept="image/*" multiple hidden>
       <span id="userChip" class="user-chip" hidden></span>
       <button id="btnLogout" class="ghost" hidden>Выйти</button>
       <button id="btnReset" class="danger ghost">Сбросить к примеру</button>
@@ -384,6 +412,7 @@
   const ROW_ID = 'main';
   const LS_KEY = 'janpro-pipeline-v1';
   const NL = String.fromCharCode(10);
+  const CLIP_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
 
   const CELL_W = 380, GAP_X = 96, GAP_Y = 56, PAD = 26;
   const PALETTE = ['#f5a524', '#4da3ff', '#2fbf71', '#b07cff', '#ff7a45', '#37c6c6'];
@@ -445,7 +474,10 @@
     state.history = state.history || [];
     state.stages.forEach((s, i) => {
       s.tasks = s.tasks || [];
-      s.tasks.forEach(t => { t.subs = t.subs || []; t.notes = t.notes || []; });
+      s.tasks.forEach(t => {
+        t.subs = t.subs || []; t.notes = t.notes || []; t.files = t.files || [];
+        t.subs.forEach(su => { su.files = su.files || []; });
+      });
       if (typeof s.x !== 'number') s.x = i;
       if (typeof s.y !== 'number') s.y = 0;
       if (!('parent' in s)) s.parent = i > 0 ? state.stages[i - 1].id : null;
@@ -607,6 +639,7 @@
     }
 
     renderHistory();
+    hydrateImages();
   }
 
   function pathFor(p, c) {
@@ -703,6 +736,14 @@
     el.className = 'task' + (task.done ? ' done' : '');
     el.dataset.task = task.id;
 
+    const subFiles = (sub) => (sub.files && sub.files.length) ? `
+      <span class="sub-files">
+        ${sub.files.map(f => `<span class="sub-thumb" data-open-file="${f.path}" title="${esc(f.name)}">
+            <img data-thumb="${f.path}" alt="">
+            <button class="thumb-x" data-delfile="${f.id}" data-owner="sub:${sub.id}" title="Убрать фото">✕</button>
+          </span>`).join('')}
+      </span>` : '';
+
     const subsHtml = task.subs.length ? `
       <div class="subs">
         ${task.subs.map((sub, i) => `
@@ -710,8 +751,19 @@
             <div class="tick" data-togglesub="${sub.id}" title="Отметить подзадачу">✓</div>
             <span class="sub-no">${i + 1}.</span>
             <span class="sub-text">${esc(sub.title)}</span>
+            ${subFiles(sub)}
+            <button class="mini-add" data-addfilesub="${sub.id}" title="Прикрепить фото к подзадаче">${CLIP_SVG}</button>
             <button class="mini-del" data-delsub="${sub.id}" title="Удалить подзадачу">✕</button>
           </div>`).join('')}
+      </div>` : '';
+
+    const filesHtml = (task.files && task.files.length) ? `
+      <div class="files">
+        ${task.files.map(f => `<figure class="thumb" data-open-file="${f.path}" title="${esc(f.name)}">
+            <img data-thumb="${f.path}" alt="${esc(f.name)}" loading="lazy">
+            <button class="thumb-x" data-delfile="${f.id}" data-owner="task:${task.id}" title="Убрать фото">✕</button>
+            <figcaption>${esc(f.name)}</figcaption>
+          </figure>`).join('')}
       </div>` : '';
 
     const metaBits = [];
@@ -731,12 +783,14 @@
         <div class="task-title" contenteditable="true" spellcheck="false" data-edittask="${task.id}">${esc(task.title)}</div>
         <div class="task-tools">
           <button data-subtask="${task.id}" title="Добавить подзадачу">＋</button>
+          <button data-addfile="${task.id}" title="Прикрепить фото">${CLIP_SVG}</button>
           <button data-note="${task.id}" title="Комментарий">✎</button>
           <button data-move="${task.id}" title="Переместить на другой этап">⇄</button>
           <button data-del="${task.id}" title="Удалить">✕</button>
         </div>
       </div>
       ${metaHtml}
+      ${filesHtml}
       ${subsHtml}
       ${notesHtml}
     `;
@@ -933,6 +987,160 @@
     if (taskHandle && e.button === 0) { e.preventDefault(); dragTask(e, taskHandle); }
   });
 
+
+  /* ---------- вложения ---------- */
+  const urlCache = new Map();
+  let pendingPhoto = null;
+
+  async function fileUrl(path) {
+    const hit = urlCache.get(path);
+    if (hit && hit.exp > Date.now() + 60000) return hit.url;
+    const { data, error } = await sb.storage.from('pipeline-files').createSignedUrl(path, 3600);
+    if (error) throw error;
+    const url = data.signedUrl;
+    urlCache.set(path, { url, exp: Date.now() + 3500 * 1000 });
+    return url;
+  }
+
+  async function hydrateImages() {
+    if (!sb) return;
+    const imgs = [...document.querySelectorAll('img[data-thumb]:not([src])')];
+    for (const img of imgs) {
+      try { img.src = await fileUrl(img.dataset.thumb); }
+      catch (e) { img.style.opacity = '.15'; }
+    }
+  }
+
+  function compressImage(file, maxSide = 1600, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        canvas.toBlob(b => {
+          URL.revokeObjectURL(url);
+          b ? resolve(b) : reject(new Error('не удалось сжать изображение'));
+        }, 'image/jpeg', quality);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('файл не читается как изображение')); };
+      img.src = url;
+    });
+  }
+
+  async function uploadPhotos(files) {
+    if (!pendingPhoto || !sb) return;
+    const target = { ...pendingPhoto };
+    pendingPhoto = null;
+    const added = [];
+    setSync('загружаю фото…');
+
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue;
+      try {
+        const blob = await compressImage(file);
+        const path = new Date().toISOString().slice(0, 10) + '/' + uid() + '.jpg';
+        const { error } = await sb.storage.from('pipeline-files')
+          .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+        if (error) throw error;
+        added.push({
+          id: uid(), name: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+          path, size: blob.size, ts: now()
+        });
+      } catch (err) {
+        alert('Не удалось загрузить «' + file.name + '»: ' + err.message);
+      }
+    }
+
+    if (!added.length) { setSync('синхронизировано', 'ok'); return; }
+
+    commit(st => {
+      if (target.kind === 'task') {
+        const found = locate(st, target.id);
+        if (!found) return;
+        found.task.files = found.task.files || [];
+        found.task.files.push(...added);
+        logEvent(st, 'note', added.length > 1 ? `К задаче «${found.task.title}» добавлено фото: ${added.length}` : `К задаче «${found.task.title}» добавлено фото`,
+          added.map(a => a.name).join(', '));
+      } else {
+        for (const stage of st.stages) for (const task of stage.tasks) {
+          const sub = task.subs.find(x => x.id === target.id);
+          if (!sub) continue;
+          sub.files = sub.files || [];
+          sub.files.push(...added);
+          logEvent(st, 'note', `К подзадаче «${sub.title}» добавлено фото`, added.map(a => a.name).join(', '));
+          return;
+        }
+      }
+    });
+    setSync('синхронизировано', 'ok');
+  }
+
+  document.addEventListener('click', async (e) => {
+    const addFile = e.target.closest('[data-addfile]');
+    if (addFile) {
+      pendingPhoto = { kind: 'task', id: addFile.dataset.addfile };
+      $('#photoInput').click();
+      return;
+    }
+    const addFileSub = e.target.closest('[data-addfilesub]');
+    if (addFileSub) {
+      pendingPhoto = { kind: 'sub', id: addFileSub.dataset.addfilesub };
+      $('#photoInput').click();
+      return;
+    }
+
+    const delFileBtn = e.target.closest('[data-delfile]');
+    if (delFileBtn) {
+      e.stopPropagation();
+      const fileId = delFileBtn.dataset.delfile;
+      const [kind, ownerId] = (delFileBtn.dataset.owner || '').split(':');
+      if (!confirm('Убрать это фото из карточки?')) return;
+      commit(st => {
+        if (kind === 'task') {
+          const found = locate(st, ownerId);
+          if (!found || !found.task.files) return;
+          const i = found.task.files.findIndex(f => f.id === fileId);
+          if (i < 0) return;
+          const removed = found.task.files.splice(i, 1)[0];
+          logEvent(st, 'del', `Фото «${removed.name}» убрано из задачи`, '',
+            { payload: { type: 'file', file: removed, owner: 'task', ownerId } });
+        } else {
+          for (const stage of st.stages) for (const task of stage.tasks) {
+            const sub = task.subs.find(x => x.id === ownerId);
+            if (!sub || !sub.files) continue;
+            const i = sub.files.findIndex(f => f.id === fileId);
+            if (i < 0) continue;
+            const removed = sub.files.splice(i, 1)[0];
+            logEvent(st, 'del', `Фото «${removed.name}» убрано из подзадачи`, '',
+              { payload: { type: 'file', file: removed, owner: 'sub', ownerId } });
+            return;
+          }
+        }
+      });
+      return;
+    }
+
+    const openFile = e.target.closest('[data-open-file]');
+    if (openFile && !e.target.closest('[data-delfile]')) {
+      e.preventDefault();
+      try {
+        const url = await fileUrl(openFile.dataset.openFile);
+        window.open(url, '_blank', 'noopener');
+      } catch (err) { alert('Не удалось открыть фото: ' + err.message); }
+    }
+  });
+
+  $('#photoInput').addEventListener('change', (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (files.length) uploadPhotos(files);
+  });
+
   /* ---------- добавление этапов ---------- */
   function addRelative(stageId, dir) {
     const base = state.stages.find(s => s.id === stageId);
@@ -1058,6 +1266,25 @@
           if (!found.task.subs.some(x => x.id === p.sub.id)) found.task.subs.push(p.sub);
           entry.restored = true;
           logEvent(st, 'add', `Подзадача «${p.sub.title}» восстановлена`);
+          return;
+        }
+        if (p.type === 'file') {
+          if (p.owner === 'task') {
+            const found = locate(st, p.ownerId);
+            if (!found) return;
+            found.task.files = found.task.files || [];
+            if (!found.task.files.some(f => f.id === p.file.id)) found.task.files.push(p.file);
+          } else {
+            for (const stage of st.stages) for (const task of stage.tasks) {
+              const sub = task.subs.find(x => x.id === p.ownerId);
+              if (!sub) continue;
+              sub.files = sub.files || [];
+              if (!sub.files.some(f => f.id === p.file.id)) sub.files.push(p.file);
+              break;
+            }
+          }
+          entry.restored = true;
+          logEvent(st, 'add', `Фото «${p.file.name}» восстановлено`);
           return;
         }
         if (p.type === 'note') {
