@@ -131,11 +131,11 @@
   .task-tools button:hover{color:#1a1206;background:var(--ctrl);opacity:1}
 
   .subs{margin:6px 0 3px 32px;display:flex;flex-direction:column;gap:5px}
-  .sub{display:flex;align-items:flex-start;gap:9px;font-size:14.5px;color:#d6d8e4}
-  .sub .tick{width:17px;height:17px;border-radius:5px;font-size:11px;margin-top:2px;border-color:#50505d}
-  .sub.done span{text-decoration:line-through;text-decoration-color:#7a7a8f;color:#a2a2b6}
-  .sub.done .sub-no{text-decoration:none;color:#6f6f82}
-  .sub.done .tick{background:var(--ok);border-color:var(--ok);color:#04120a}
+  .subs .sub{display:flex;align-items:flex-start;gap:9px;font-size:14.5px;color:#d6d8e4}
+  .subs .sub .tick{width:17px;height:17px;border-radius:5px;font-size:11px;margin-top:2px;border-color:#50505d}
+  .subs .sub.done span{text-decoration:line-through;text-decoration-color:#7a7a8f;color:#a2a2b6}
+  .subs .sub.done .sub-no{text-decoration:none;color:#6f6f82}
+  .subs .sub.done .tick{background:var(--ok);border-color:var(--ok);color:#04120a}
   .sub-no{color:var(--dim);font-variant-numeric:tabular-nums;min-width:28px;font-size:13px;margin-top:2px}
 
   .mini-del{
@@ -148,6 +148,8 @@
   .notes .note{position:relative;padding-right:30px}
   .note-del{position:absolute;top:3px;right:3px;margin:0;width:20px;height:20px;opacity:.35}
   .notes .note:hover .note-del{opacity:.8}
+  .sub-link{display:block;margin-top:5px}
+  .sl-title{display:block;font-size:12.5px;color:#c9cad6}
   .sub-url{
     display:block;margin-top:2px;font-size:12.5px;color:#6fb4ff;text-decoration:none;
     word-break:break-all;border-bottom:1px dashed rgba(111,180,255,.5);
@@ -528,7 +530,7 @@
       s.tasks = s.tasks || [];
       s.tasks.forEach(t => {
         t.subs = t.subs || []; t.notes = t.notes || []; t.files = t.files || [];
-        t.subs.forEach(su => { su.files = su.files || []; });
+        t.subs.forEach(su => { su.files = su.files || []; su.links = su.links || []; });
       });
       if (typeof s.x !== 'number') s.x = i;
       if (typeof s.y !== 'number') s.y = 0;
@@ -802,8 +804,9 @@
           <div class="sub ${sub.done ? 'done' : ''}">
             <div class="tick" data-togglesub="${sub.id}" title="Отметить подзадачу">✓</div>
             <span class="sub-no">${i + 1}.</span>
-            <span class="sub-text">${sub.url ? esc(sub.title) : linkify(sub.title)}${sub.url ? `<a class="sub-url" href="${esc(normalizeHref(sub.url))}" target="_blank" rel="noopener noreferrer">${esc(sub.url)}</a>` : ''}</span>
+            <span class="sub-text">${sub.url ? esc(sub.title) : linkify(sub.title)}${sub.url ? `<a class="sub-url" href="${esc(normalizeHref(sub.url))}" target="_blank" rel="noopener noreferrer">${esc(sub.url)}</a>` : ''}${(sub.links || []).map(l => `<span class="sub-link"><span class="sl-title">${esc(l.title)}</span><a class="sub-url" href="${esc(normalizeHref(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.url)}</a></span>`).join('')}</span>
             ${subFiles(sub)}
+            <button class="mini-add" data-addlink-sub="${sub.id}" title="Добавить ссылку к подзадаче">${LINK_SVG}</button>
             <button class="mini-add" data-addfilesub="${sub.id}" title="Прикрепить фото к подзадаче">${CLIP_SVG}</button>
             <button class="mini-del" data-delsub="${sub.id}" title="Удалить подзадачу">✕</button>
           </div>`).join('')}
@@ -1252,6 +1255,26 @@
       return;
     }
 
+    const addLinkSubBtn = e.target.closest('[data-addlink-sub]');
+    if (addLinkSubBtn) {
+      const subId = addLinkSubBtn.dataset.addlinkSub;
+      let foundSub = null, ownerTask = null;
+      state.stages.forEach(st => st.tasks.forEach(t => {
+        const su = t.subs.find(x => x.id === subId);
+        if (su) { foundSub = su; ownerTask = t; }
+      }));
+      if (!foundSub) return;
+      const dlg = $('#linkDialog');
+      dlg.dataset.task = '';
+      dlg.dataset.sub = subId;
+      $('#lkTaskTitle').textContent = 'Подзадача: ' + foundSub.title;
+      $('#lkTitle').value = '';
+      $('#lkUrl').value = '';
+      dlg.showModal();
+      setTimeout(() => $('#lkTitle').focus(), 50);
+      return;
+    }
+
     const addLinkBtn = e.target.closest('[data-addlink]');
     if (addLinkBtn) {
       const taskId = addLinkBtn.dataset.addlink;
@@ -1259,6 +1282,7 @@
       if (!found) return;
       const dlg = $('#linkDialog');
       dlg.dataset.task = taskId;
+      dlg.dataset.sub = '';
       $('#lkTaskTitle').textContent = found.task.title;
       $('#lkTitle').value = '';
       $('#lkUrl').value = '';
@@ -1521,18 +1545,31 @@
 
   $('#linkForm').addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value !== 'ok') return;
-    const taskId = $('#linkDialog').dataset.task;
+    const dlg = $('#linkDialog');
+    const taskId = dlg.dataset.task;
+    const subId = dlg.dataset.sub;
     const title = $('#lkTitle').value.trim();
     const rawUrl = $('#lkUrl').value.trim();
     if (!rawUrl) { alert('Укажите ссылку'); return; }
     if (!/[.]/.test(rawUrl)) { alert('Похоже, это не ссылка — проверьте адрес'); return; }
-    const url = rawUrl;
     const name = title || rawUrl;
+
     commit(st => {
+      if (subId) {
+        for (const stage of st.stages) for (const task of stage.tasks) {
+          const sub = task.subs.find(x => x.id === subId);
+          if (!sub) continue;
+          sub.links = sub.links || [];
+          sub.links.push({ id: uid(), title: name, url: rawUrl });
+          logEvent(st, 'add', `К подзадаче «${sub.title}» добавлена ссылка «${name}»`, rawUrl);
+          return;
+        }
+        return;
+      }
       const found = locate(st, taskId);
       if (!found) return;
-      found.task.subs.push({ id: uid(), title: name, url, done: false, files: [] });
-      logEvent(st, 'add', `К задаче «${found.task.title}» добавлена ссылка «${name}»`, url);
+      found.task.subs.push({ id: uid(), title: name, url: rawUrl, done: false, files: [], links: [] });
+      logEvent(st, 'add', `К задаче «${found.task.title}» добавлена ссылка «${name}»`, rawUrl);
     });
   });
 
