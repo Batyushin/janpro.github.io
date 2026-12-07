@@ -148,6 +148,12 @@
   .notes .note{position:relative;padding-right:30px}
   .note-del{position:absolute;top:3px;right:3px;margin:0;width:20px;height:20px;opacity:.35}
   .notes .note:hover .note-del{opacity:.8}
+  .sub-text a{
+    color:#6fb4ff;text-decoration:none;
+    border-bottom:1px dashed rgba(111,180,255,.55);word-break:break-all;
+  }
+  .sub-text a:hover{color:#a8d3ff;border-bottom-style:solid}
+  .sub.done .sub-text a{color:#7f93a8;border-bottom-color:rgba(127,147,168,.4)}
   .sub .sub-text{flex:1 1 auto;min-width:0}
   .files{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px 32px}
   .thumb{
@@ -427,6 +433,20 @@
     if (b > 1 && b < 5) return few;
     if (b === 1) return one;
     return many;
+  };
+  const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+)/i;
+  const trimUrl = (u) => u.replace(/[),.;:!?]+$/, '');
+  const linkify = (text) => {
+    const raw = String(text);
+    const m = raw.match(URL_RE);
+    if (!m) return esc(raw);
+    const url = trimUrl(m[1]);
+    const href = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+    const before = raw.slice(0, m.index);
+    const after = raw.slice(m.index + url.length);
+    return esc(before)
+      + `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`
+      + esc(after);
   };
   const esc = (v) => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -750,7 +770,7 @@
           <div class="sub ${sub.done ? 'done' : ''}">
             <div class="tick" data-togglesub="${sub.id}" title="Отметить подзадачу">✓</div>
             <span class="sub-no">${i + 1}.</span>
-            <span class="sub-text">${esc(sub.title)}</span>
+            <span class="sub-text">${linkify(sub.title)}</span>
             ${subFiles(sub)}
             <button class="mini-add" data-addfilesub="${sub.id}" title="Прикрепить фото к подзадаче">${CLIP_SVG}</button>
             <button class="mini-del" data-delsub="${sub.id}" title="Удалить подзадачу">✕</button>
