@@ -64,7 +64,7 @@
   #edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 
   .stage{
-    position:absolute;width:380px;background:var(--panel);
+    position:absolute;width:420px;background:var(--panel);
     border:1px solid var(--line);border-left:3px solid var(--nc,var(--accent));
     border-radius:var(--radius);padding:16px 16px 14px;
     display:flex;flex-direction:column;gap:10px;transition:box-shadow .2s, background .2s;
@@ -125,9 +125,9 @@
   .task.done .task-title{color:var(--muted);text-decoration:line-through;text-decoration-color:#54546a}
   .tmeta{font-size:12.5px;color:var(--dim);margin-left:32px;margin-top:2px;display:flex;gap:9px;align-items:center}
   .tmeta b{font-weight:700;color:#a9a9bd}
-  .task-tools{display:flex;gap:2px;opacity:.55;transition:.15s}
+  .task-tools{display:flex;gap:0;flex:0 0 auto;opacity:.55;transition:.15s}
   .task:hover .task-tools,.task:focus-within .task-tools{opacity:1}
-  .task-tools button{padding:3px 6px;font-size:16px;line-height:1;background:transparent;border-color:transparent;color:var(--ctrl);opacity:.75}
+  .task-tools button{padding:2px 4px;font-size:14px;line-height:1;background:transparent;border-color:transparent;color:var(--ctrl);opacity:.75}
   .task-tools button:hover{color:#1a1206;background:var(--ctrl);opacity:1}
 
   .subs{margin:6px 0 3px 32px;display:flex;flex-direction:column;gap:5px}
@@ -148,6 +148,12 @@
   .notes .note{position:relative;padding-right:30px}
   .note-del{position:absolute;top:3px;right:3px;margin:0;width:20px;height:20px;opacity:.35}
   .notes .note:hover .note-del{opacity:.8}
+  .sub-url{
+    display:block;margin-top:2px;font-size:12.5px;color:#6fb4ff;text-decoration:none;
+    word-break:break-all;border-bottom:1px dashed rgba(111,180,255,.5);
+  }
+  .sub-url:hover{color:#a8d3ff;border-bottom-style:solid}
+  .sub.done .sub-url{color:#7f93a8;border-bottom-color:rgba(127,147,168,.4)}
   .sub-text a{
     color:#6fb4ff;text-decoration:none;
     border-bottom:1px dashed rgba(111,180,255,.55);word-break:break-all;
@@ -287,7 +293,7 @@
     .app{height:auto;padding:0}
     .stage-area{height:70vh}
     h1{font-size:22px}
-    .stage{width:320px}
+    .stage{width:340px}
     .pipe-wrap{max-height:none}
     .task-tools{opacity:1}
     .add-node{opacity:1}
@@ -408,6 +414,27 @@
   </form>
 </dialog>
 
+
+<dialog id="linkDialog">
+  <form method="dialog" class="dlg" id="linkForm">
+    <h3>Добавить ссылку</h3>
+    <div class="sub" id="lkTaskTitle">—</div>
+    <div class="field">
+      <label for="lkTitle">Название</label>
+      <input id="lkTitle" placeholder="Вариант датчика от КНХ">
+    </div>
+    <div class="field">
+      <label for="lkUrl">Ссылка</label>
+      <input id="lkUrl" placeholder="https://example.com/sensor" inputmode="url">
+    </div>
+    <div class="hint">В карточке появится название, а под ним — кликабельная ссылка.</div>
+    <footer>
+      <button value="cancel" class="ghost">Отмена</button>
+      <button value="ok" class="primary">Добавить</button>
+    </footer>
+  </form>
+</dialog>
+
 <script src="vendor/supabase.js"></script>
 <script>
 (() => {
@@ -418,9 +445,10 @@
   const ROW_ID = 'main';
   const LS_KEY = 'janpro-pipeline-v1';
   const NL = String.fromCharCode(10);
+  const LINK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
   const CLIP_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
 
-  const CELL_W = 380, GAP_X = 96, GAP_Y = 56, PAD = 26;
+  const CELL_W = 420, GAP_X = 96, GAP_Y = 56, PAD = 26;
   const PALETTE = ['#f5a524', '#4da3ff', '#2fbf71', '#b07cff', '#ff7a45', '#37c6c6'];
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -436,6 +464,10 @@
   };
   const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+)/i;
   const trimUrl = (u) => u.replace(/[),.;:!?]+$/, '');
+  const normalizeHref = (u) => {
+    const v = String(u).trim();
+    return /^https?:\/\//i.test(v) ? v : 'https://' + v.replace(/^\/+/, '');
+  };
   const linkify = (text) => {
     const raw = String(text);
     const m = raw.match(URL_RE);
@@ -770,7 +802,7 @@
           <div class="sub ${sub.done ? 'done' : ''}">
             <div class="tick" data-togglesub="${sub.id}" title="Отметить подзадачу">✓</div>
             <span class="sub-no">${i + 1}.</span>
-            <span class="sub-text">${linkify(sub.title)}</span>
+            <span class="sub-text">${sub.url ? esc(sub.title) : linkify(sub.title)}${sub.url ? `<a class="sub-url" href="${esc(normalizeHref(sub.url))}" target="_blank" rel="noopener noreferrer">${esc(sub.url)}</a>` : ''}</span>
             ${subFiles(sub)}
             <button class="mini-add" data-addfilesub="${sub.id}" title="Прикрепить фото к подзадаче">${CLIP_SVG}</button>
             <button class="mini-del" data-delsub="${sub.id}" title="Удалить подзадачу">✕</button>
@@ -803,6 +835,7 @@
         <div class="task-title" contenteditable="true" spellcheck="false" data-edittask="${task.id}">${esc(task.title)}</div>
         <div class="task-tools">
           <button data-subtask="${task.id}" title="Добавить подзадачу">＋</button>
+          <button data-addlink="${task.id}" title="Добавить ссылку">${LINK_SVG}</button>
           <button data-addfile="${task.id}" title="Прикрепить фото">${CLIP_SVG}</button>
           <button data-note="${task.id}" title="Комментарий">✎</button>
           <button data-move="${task.id}" title="Переместить на другой этап">⇄</button>
@@ -1219,6 +1252,21 @@
       return;
     }
 
+    const addLinkBtn = e.target.closest('[data-addlink]');
+    if (addLinkBtn) {
+      const taskId = addLinkBtn.dataset.addlink;
+      const found = locate(state, taskId);
+      if (!found) return;
+      const dlg = $('#linkDialog');
+      dlg.dataset.task = taskId;
+      $('#lkTaskTitle').textContent = found.task.title;
+      $('#lkTitle').value = '';
+      $('#lkUrl').value = '';
+      dlg.showModal();
+      setTimeout(() => $('#lkTitle').focus(), 50);
+      return;
+    }
+
     const delSubBtn = e.target.closest('[data-delsub]');
     if (delSubBtn) {
       const subId = delSubBtn.dataset.delsub;
@@ -1470,6 +1518,24 @@
   });
 
   /* ---------- диалоги ---------- */
+
+  $('#linkForm').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value !== 'ok') return;
+    const taskId = $('#linkDialog').dataset.task;
+    const title = $('#lkTitle').value.trim();
+    const rawUrl = $('#lkUrl').value.trim();
+    if (!rawUrl) { alert('Укажите ссылку'); return; }
+    if (!/[.]/.test(rawUrl)) { alert('Похоже, это не ссылка — проверьте адрес'); return; }
+    const url = rawUrl;
+    const name = title || rawUrl;
+    commit(st => {
+      const found = locate(st, taskId);
+      if (!found) return;
+      found.task.subs.push({ id: uid(), title: name, url, done: false, files: [] });
+      logEvent(st, 'add', `К задаче «${found.task.title}» добавлена ссылка «${name}»`, url);
+    });
+  });
+
   $('#noteForm').addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value !== 'ok') return;
     const taskId = $('#noteDialog').dataset.task;
