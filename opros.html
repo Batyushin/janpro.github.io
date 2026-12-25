@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Опросник для проекта электрощита | JanPro.ru</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="site/styles.css">
+    <link rel="stylesheet" href="opros/styles.css">
+    <link rel="icon" type="image/x-icon" href="site/favicon.ico" />
+    <meta name="description" content="Опросный лист для проекта электрощита JanPro: ответьте на вопросы, и мы подготовим схему щита, перечень автоматики и кабельный журнал.">
+    <link rel="canonical" href="https://janpro.ru/opros.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://janpro.ru/opros.html" />
+    <meta property="og:title" content="Опросник для проекта электрощита | JanPro.ru" />
+    <meta property="og:description" content="Ответьте на вопросы — подготовим схему щита, перечень автоматики и кабельный журнал." />
+    <meta property="og:image" content="https://janpro.ru/site/img/og-preview.png" />
+    <script src="site/metrics.js" defer></script>
+</head>
+<body>
+<div class="bg-depth"></div>
+<div class="container">
+    <div id="header-container"></div>
+    <div id="menu-container"></div>
+
+    <header class="opros-head">
+        <div class="opros-eyebrow">Проект электрощита · JanPro</div>
+        <h1>Опросный лист</h1>
+        <p>Ответьте на вопросы — на основании ответов подготовим <b>схему щита</b>, <b>перечень автоматики</b> и <b>кабельный журнал</b>.</p>
+        <p class="opros-head-meta">Ответы сохраняются в этом браузере: можно закрыть вкладку и вернуться к заполнению позже. <a class="opros-link" href="calculator.html">Онлайн-калькулятор</a></p>
+    </header>
+
+    <main class="opros-card" id="oprosApp" aria-live="polite">
+        <div class="opros-loading">Загрузка опросника…</div>
+    </main>
+
+    <div class="opros-toast" id="oprosToast" role="alert" hidden></div>
+
+    <nav class="opros-nav" id="oprosNav" aria-label="Навигация по опроснику" hidden>
+        <button class="opros-btn opros-btn-ghost" id="oprosBack" type="button">← НАЗАД</button>
+        <button class="opros-btn opros-btn-main" id="oprosNext" type="button">ДАЛЕЕ →</button>
+    </nav>
+
+    <div id="footer-container"></div>
+</div>
+
+<script src="site/loader.js"></script>
+<script src="pipeline/vendor/supabase.js"></script>
+<script src="opros/app.js"></script>
+<script>
+(function(){
+    function start(){
+        var p = (typeof initPage === 'function') ? initPage('opros') : Promise.resolve();
+        Promise.resolve(p).catch(function(e){ console.warn(e); }).then(function(){
+            if (window.__oprosInit) window.__oprosInit();
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+</script>
+</body>
+</html>
