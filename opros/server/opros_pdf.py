@@ -138,7 +138,7 @@ def build_opros_pdf(row: dict) -> bytes:
     }
 
     story = []
-    story.append(Paragraph("JANPRO.RU · ОПРОСНЫЙ ЛИСТ", st["brand"]))
+    story.append(Paragraph("JANPRO.RU · ЗАЯВКА С САЙТА · ОПРОСНЫЙ ЛИСТ", st["brand"]))
     left = Paragraph("Опросный лист<br/>для проекта электрощита", st["title"])
     right = Paragraph("Заявка <b>№ " + _safe(number) + "</b><br/>" + _safe(date_text or ""),
                       st["meta"])
