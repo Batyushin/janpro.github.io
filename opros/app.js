@@ -250,6 +250,8 @@ const GROUP={"obj": "Объект", "other_where": "Объект", "other_what":
 const SUPABASE_URL='https://bbivukxiuyaqfhqlgugk.supabase.co';
 const SUPABASE_KEY='sb_publishable_xghNrDUKahApgJhdkiHnJQ_VelE9lWr';
 const STORE='janpro-opros-v1';
+const OPROS_NOTIFY_URL='https://137.22.150.46.sslip.io/hooks/opros';
+const WORK_PHONE_PRETTY='+7 982 469-94-34';
 const FILE_BUCKET='opros-files';
 const MAX_FILES=15;
 const MAX_FILE_BYTES=20*1024*1024;
@@ -795,12 +797,13 @@ async function submitApplication(){
     if(res.error) throw res.error;
     const data=res.data;
     if(!data||!data.ok) throw new Error('Сайт не принял заявку.');
-    lastResult={id:data.id,responseId:data.response_id||payload.response_id,date:new Date()};
+    lastResult={id:data.id,responseId:data.response_id||payload.response_id,date:new Date(),pdfState:'sending',pdfError:''};
     sending=false;
     clearDraft();
     stack.push('done');
     try{ history.pushState({opros:stack.length},'','#done'); }catch(e){}
     render();
+    sendPdf();
   } catch(e){
     sending=false;
     if(nextBtn){ nextBtn.disabled=false; nextBtn.textContent='ОТПРАВИТЬ →'; }
@@ -885,6 +888,7 @@ function renderDone(){
     '<div class="opros-kicker">ПРИНЯТО</div>'+
     '<h2 class="opros-question">Заявка принята</h2>'+
     '<div class="opros-done-no">ВХ. № '+id+'-ЩТ ОТ '+dd+'</div>'+
+    '<div class="opros-pdfstatus" id="oprosPdfStatus"></div>'+
     '<p>'+nm+', ваша заявка принята к рассмотрению. Посмотрим ответы, назовём стоимость проекта и '+how+'.</p>'+
     '<p>Стоимость проекта — 400 ₽ за модуль щита, минимум 9 600 ₽. Точную сумму и способ оплаты согласуем с вами до начала работы.</p>';
   if(A.assembly==='yes') html+='<p>Щит соберём мы. </p>';
@@ -907,8 +911,37 @@ function renderDone(){
     '</section>';
   appEl.innerHTML=html;
   if(navEl) navEl.hidden=true;
+  updatePdfStatus();
   appEl.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>copyText(dm[+b.getAttribute('data-copy')].text,b)));
   const again=document.getElementById('oprosAgain'); if(again) again.addEventListener('click',restart);
+}
+
+
+function updatePdfStatus(){
+  const el=document.getElementById('oprosPdfStatus'); if(!el)return;
+  const state=lastResult&&lastResult.pdfState||'sending';
+  if(state==='sent'){
+    el.className='opros-pdfstatus is-sent';
+    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">✓</span><span>PDF-отчёт отправлен в WhatsApp на рабочий номер '+WORK_PHONE_PRETTY+'.</span>';
+  } else if(state==='error'){
+    el.className='opros-pdfstatus is-err';
+    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">!</span><span>PDF-отчёт пока не отправлен. Заявка сохранена.</span><button type="button" class="opros-btn opros-btn-small" id="oprosPdfRetry">ОТПРАВИТЬ PDF ЕЩЁ РАЗ</button>';
+    const b=document.getElementById('oprosPdfRetry');
+    if(b) b.addEventListener('click',()=>{ if(lastResult&&lastResult.pdfState!=='sending') sendPdf(); });
+  } else {
+    el.className='opros-pdfstatus';
+    el.innerHTML='<span class="opros-pdfspin" aria-hidden="true">…</span><span>Формирую PDF и отправляю в WhatsApp на рабочий номер '+WORK_PHONE_PRETTY+'…</span>';
+  }
+}
+
+function sendPdf(){
+  if(!lastResult||!lastResult.responseId)return;
+  lastResult.pdfState='sending'; lastResult.pdfError='';
+  updatePdfStatus();
+  fetch(OPROS_NOTIFY_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({response_id:lastResult.responseId})})
+    .then(async r=>{ let j=null; try{j=await r.json();}catch(e){} if(!r.ok||!j||!j.ok) throw new Error((j&&(j.detail||j.error))||('HTTP '+r.status)); return j; })
+    .then(j=>{ if(!lastResult)return; lastResult.pdfState='sent'; lastResult.pdfResult=j; updatePdfStatus(); })
+    .catch(err=>{ if(!lastResult)return; lastResult.pdfState='error'; lastResult.pdfError=(err&&err.message)||'ошибка'; updatePdfStatus(); });
 }
 
 function restart(){

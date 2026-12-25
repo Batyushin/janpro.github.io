@@ -3,6 +3,7 @@
 
 const SUPABASE_URL='https://bbivukxiuyaqfhqlgugk.supabase.co';
 const SUPABASE_KEY='sb_publishable_xghNrDUKahApgJhdkiHnJQ_VelE9lWr';
+const OPROS_NOTIFY_URL='https://137.22.150.46.sslip.io/hooks/opros';
 let sb=null, root=null, rows=[], loginName='', busy=false;
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -47,6 +48,8 @@ function render(){
     const id=String(r.id);
     const files=Array.isArray(r.files)?r.files:[];
     const fileHtml=files.length?'<div class="adm-files"><b>Файлы ('+files.length+'):</b> '+files.map((f,i)=>'<button type="button" class="adm-file" data-file="'+esc(id+':'+i)+'">'+esc(f.name||('файл '+(i+1)))+'</button>').join(' ')+'</div>':'';
+    const pdfHtml=r.pdf_sent_at?'<span class="adm-pdf ok">PDF в WhatsApp: отправлен '+esc(fmt(r.pdf_sent_at))+'</span>':(r.pdf_error?'<span class="adm-pdf err">PDF не отправлен: '+esc(String(r.pdf_error).slice(0,180))+'</span>':'<span class="adm-pdf">PDF ещё не отправлен</span>');
+    const pdfBtn=(!r.pdf_sent_at)?'<button type="button" class="opros-btn opros-btn-small" data-send-pdf="'+esc(id)+'">ОТПРАВИТЬ PDF В WHATSAPP</button>':'';
     const v=Array.isArray(r.view)?r.view:[];
     const vhtml=v.length?'<details class="adm-view"><summary>Ответы по пунктам ('+v.length+')</summary><table><tbody>'+v.map(x=>'<tr><th>'+esc(Array.isArray(x)?x[0]:'')+'</th><td>'+esc(Array.isArray(x)?x[1]:'')+'</td></tr>').join('')+'</tbody></table></details>':'';
     list+='<details class="adm-item" data-id="'+esc(id)+'">'+
@@ -66,13 +69,14 @@ function render(){
           (c.comment?'<span><b>Комментарий:</b> '+esc(c.comment)+'</span>':'')+
         '</div>'+
         vhtml+
+        '<div class="adm-pdfrow">'+pdfHtml+'</div>'+
         '<pre class="adm-summary">'+esc(r.summary||'')+'</pre>'+
         fileHtml+
         '<div class="adm-row-actions">'+
           '<label class="adm-statuslabel">Статус: <select data-status="'+esc(id)+'">'+
             ['new','in_work','done','spam'].map(s=>'<option value="'+s+'"'+(r.status===s?' selected':'')+'>'+STATUS[s]+'</option>').join('')+
           '</select></label>'+
-          '<button type="button" class="opros-btn opros-btn-small" data-download-one="'+esc(id)+'">СКАЧАТЬ TXT</button>'+
+          '<button type="button" class="opros-btn opros-btn-small" data-download-one="'+esc(id)+'">СКАЧАТЬ TXT</button>'+pdfBtn+
         '</div>'+
       '</div>'+
     '</details>';
@@ -132,6 +136,18 @@ function bind(){
       const c=r.contact||{};
       const txt='ЗАЯВКА № '+r.id+'\nДата: '+fmt(r.created_at)+'\nИмя: '+(c.name||'')+'\nТелефон: '+(c.phone||'')+'\nПочта: '+(c.email||'')+'\n\n'+(r.summary||'');
       download('opros-'+id+'.txt', txt);
+      return;
+    }
+    const pdfb=t.closest('[data-send-pdf]');
+    if(pdfb){
+      const id=pdfb.getAttribute('data-send-pdf'); const r=rows.find(x=>String(x.id)===id); if(!r||!r.response_id)return;
+      pdfb.disabled=true; const oldtxt=pdfb.textContent; pdfb.textContent='ОТПРАВЛЯЮ…';
+      try{
+        const res=await fetch(OPROS_NOTIFY_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({response_id:r.response_id})});
+        const j=await res.json().catch(()=>null);
+        if(!res.ok||!j||!j.ok) throw new Error((j&&(j.detail||j.error))||('HTTP '+res.status));
+        await loadRows();
+      }catch(err){ pdfb.disabled=false; pdfb.textContent=oldtxt; alert('Не удалось отправить PDF: '+((err&&err.message)||err)); }
       return;
     }
     const fb=t.closest('[data-file]');

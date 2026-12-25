@@ -131,3 +131,50 @@ drop policy if exists "opros files delete anon" on storage.objects;
 create policy "opros files delete anon" on storage.objects
   for delete to anon, authenticated
   using (bucket_id = 'opros-files');
+
+
+-- ===== PDF-доставка в WhatsApp (миграция 25.12.2026) =====
+-- Доставка PDF в WhatsApp: отметки о результате и публичный RPC чтения по response_id.
+alter table public.opros_responses add column if not exists pdf_sent_at timestamptz;
+alter table public.opros_responses add column if not exists pdf_error text;
+
+create or replace function public.opros_get(p_response_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select to_jsonb(r)
+  from (
+    select id, response_id, created_at, updated_at, status, answers, view, summary,
+           contact, files, page_url, pdf_sent_at, pdf_error
+    from public.opros_responses
+    where response_id = p_response_id
+  ) r;
+$$;
+revoke all on function public.opros_get(uuid) from public;
+grant execute on function public.opros_get(uuid) to anon, authenticated;
+
+create or replace function public.opros_mark_pdf(p_response_id uuid, p_ok boolean, p_error text default null)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_id bigint;
+begin
+  update public.opros_responses
+     set pdf_sent_at = case when p_ok then now() else pdf_sent_at end,
+         pdf_error = case when p_ok then null else left(coalesce(p_error, ''), 1000) end,
+         updated_at = now()
+   where response_id = p_response_id
+   returning id into v_id;
+  return v_id is not null;
+end;
+$$;
+revoke all on function public.opros_mark_pdf(uuid, boolean, text) from public;
+grant execute on function public.opros_mark_pdf(uuid, boolean, text) to anon, authenticated;
+
+select 'ok' as result;

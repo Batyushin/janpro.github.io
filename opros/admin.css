@@ -45,3 +45,8 @@
  .adm-body{padding:0 10px 12px}
  .adm-contacts{flex-direction:column;gap:3px}
 }
+
+.adm-pdfrow{margin:2px 0 10px}
+.adm-pdf{font-size:.82rem;color:#a8a8b6}
+.adm-pdf.ok{color:#8ee0ad}
+.adm-pdf.err{color:#ff9e92}
