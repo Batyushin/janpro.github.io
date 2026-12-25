@@ -922,7 +922,7 @@ function updatePdfStatus(){
   const state=lastResult&&lastResult.pdfState||'sending';
   if(state==='sent'){
     el.className='opros-pdfstatus is-sent';
-    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">✓</span><span>PDF-отчёт отправлен в WhatsApp на рабочий номер '+WORK_PHONE_PRETTY+'.</span>';
+    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">✓</span><span>PDF-отчёт отправлен в MAX на рабочий номер '+WORK_PHONE_PRETTY+'.</span>';
   } else if(state==='error'){
     el.className='opros-pdfstatus is-err';
     el.innerHTML='<span class="opros-pdfic" aria-hidden="true">!</span><span>PDF-отчёт пока не отправлен. Заявка сохранена.</span><button type="button" class="opros-btn opros-btn-small" id="oprosPdfRetry">ОТПРАВИТЬ PDF ЕЩЁ РАЗ</button>';
@@ -930,7 +930,7 @@ function updatePdfStatus(){
     if(b) b.addEventListener('click',()=>{ if(lastResult&&lastResult.pdfState!=='sending') sendPdf(); });
   } else {
     el.className='opros-pdfstatus';
-    el.innerHTML='<span class="opros-pdfspin" aria-hidden="true">…</span><span>Формирую PDF и отправляю в WhatsApp на рабочий номер '+WORK_PHONE_PRETTY+'…</span>';
+    el.innerHTML='<span class="opros-pdfspin" aria-hidden="true">…</span><span>Формирую PDF и отправляю в MAX на рабочий номер '+WORK_PHONE_PRETTY+'…</span>';
   }
 }
 
