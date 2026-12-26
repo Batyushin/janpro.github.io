@@ -66,7 +66,7 @@ function render(){
         '<div class="adm-contacts">'+
           '<span><b>Телефон:</b> '+esc(c.phone||'—')+'</span>'+
           '<span><b>Связь:</b> '+esc(c.how||'—')+'</span>'+
-          '<span><b>Почта:</b> '+esc(c.nomail?'— (нет почты)':(c.email||'—'))+'</span>'+
+          ((c.email||c.nomail)?'<span><b>Почта:</b> '+esc(c.nomail?'— (нет почты)':(c.email||'—'))+'</span>':'')+
           (c.city?'<span><b>Город:</b> '+esc(c.city)+'</span>':'')+
           (c.comment?'<span><b>Комментарий:</b> '+esc(c.comment)+'</span>':'')+
         '</div>'+

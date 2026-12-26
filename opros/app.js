@@ -253,6 +253,8 @@ const STORE='janpro-opros-v1';
 const OPROS_NOTIFY_URL='https://137.22.150.46.sslip.io/hooks/opros';
 const OPROS_REPORT_URL='https://137.22.150.46.sslip.io/hooks/opros/report';
 const OPROS_MAX_CHAT='https://max.ru/u/f9LHodD0cOLmhI_-FjUpSaJxYWjCiVgVYRQNEPkizYnEvnVNQfA4_g2Colo';
+const OPROS_WHATSAPP_CHAT='https://wa.me/79824699434';
+const OPROS_TELEGRAM_CHAT='https://t.me/JanPro59';
 const WORK_PHONE_PRETTY='+7 982 469-94-34';
 const FILE_BUCKET='opros-files';
 const MAX_FILES=15;
@@ -263,7 +265,7 @@ try { if(window.supabase && window.supabase.createClient) sb=window.supabase.cre
 catch(e){ console.warn('Supabase не инициализирован', e); }
 
 /* ================== Состояние ================== */
-function emptyContact(){ return {name:'',city:'',phone:'',email:'',nomail:false,how:'',comment:'',agree:false}; }
+function emptyContact(){ return {name:'',city:'',phone:'',how:'',comment:'',agree:false}; }
 let A={};
 let stack=['obj'];
 let files=[];
@@ -287,6 +289,7 @@ function readDraft(){
   stack=Array.isArray(s.stack)?s.stack.filter(id=>QI[id]||id==='review'||id==='contacts'):['obj'];
   if(!stack.length) stack=['obj'];
   if(s.contact) contact=Object.assign(emptyContact(),s.contact);
+  delete contact.email; delete contact.nomail;
   files=Array.isArray(s.files)?s.files.filter(f=>f&&f.path).map(f=>Object.assign({},f,{file:null,st:'ok',pct:100})):[];
   responseId=typeof s.responseId==='string'?s.responseId:'';
   return true;
@@ -692,8 +695,6 @@ function renderReview(){
 }
 
 /* ================== Контакты ================== */
-function emailOk(e){ return /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(String(e||'').trim()); }
-
 function renderContacts(){
   const c=contact;
   const hows=['Telegram','WhatsApp','MAX','Позвонить'];
@@ -716,14 +717,6 @@ function renderContacts(){
       '<input type="tel" id="c-phone" autocomplete="tel" inputmode="tel" placeholder="+7 900 000-00-00" value="'+esc(c.phone)+'">'+
       '<div class="opros-err">Проверьте номер</div></div>'+
 
-    '<div class="opros-fld" id="f-email"><div id="emailBox">'+
-      '<label for="c-email">ПОЧТА <span class="opros-req">*</span></label>'+
-      '<span class="opros-subhint" id="em-hint">Пришлём ссылку на ваш лист. Все ваши листы — в личном кабинете с любого телефона</span>'+
-      '<input type="email" id="c-email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="name@mail.ru" value="'+esc(c.email)+'">'+
-      '<div class="opros-err" id="em-err">Проверьте почту — в адресе ошибка</div></div>'+
-      '<label class="opros-checkline"><input type="checkbox" id="c-nomail"'+(c.nomail?' checked':'')+'><span>У меня нет почты — продолжить без неё</span></label>'+
-      '<p class="opros-nomailnote" id="nm-note"'+(c.nomail?'':' hidden')+'>Ссылка на лист будет только на этом телефоне. Сохраните её после отправки.</p></div>'+
-
     '<div class="opros-fld"><label for="c-city">ГОРОД ИЛИ ПОСЁЛОК <span class="opros-optional">необязательно</span></label>'+
       '<input type="text" id="c-city" autocomplete="address-level2" placeholder="Например: Пермь" value="'+esc(c.city)+'"></div>'+
 
@@ -738,7 +731,7 @@ function renderContacts(){
       '<div class="opros-err">Без согласия мы не можем принять заявку</div></div>'+
     '</div></section>';
 
-  const bindings=[['#c-name','name'],['#c-phone','phone'],['#c-email','email'],['#c-city','city'],['#c-com','comment']];
+  const bindings=[['#c-name','name'],['#c-phone','phone'],['#c-city','city'],['#c-com','comment']];
   bindings.forEach(([sel,key])=>{
     const inp=appEl.querySelector(sel); if(!inp)return;
     inp.addEventListener('input',()=>{ contact[key]=inp.value; inp.closest('.opros-fld').classList.remove('is-invalid'); writeDraft(); });
@@ -748,14 +741,6 @@ function renderContacts(){
     appEl.querySelectorAll('[data-how]').forEach(x=>{const s=x===b; x.classList.toggle('is-selected',s); x.setAttribute('aria-checked',s);});
     document.getElementById('f-how').classList.remove('is-invalid');
   }));
-  const nm=document.getElementById('c-nomail');
-  const applyNoMail=()=>{
-    document.getElementById('emailBox').hidden=!!contact.nomail;
-    document.getElementById('nm-note').hidden=!contact.nomail;
-    document.getElementById('f-email').classList.remove('is-invalid');
-  };
-  nm.addEventListener('change',()=>{ contact.nomail=nm.checked; applyNoMail(); writeDraft(); });
-  applyNoMail();
   const ag=document.getElementById('c-agree');
   ag.addEventListener('change',()=>{ contact.agree=ag.checked; if(ag.checked)document.getElementById('f-agree').classList.remove('is-invalid'); writeDraft(); });
 
@@ -769,9 +754,6 @@ function onContactsSubmit(){
   mark('f-name',contact.name.trim().length>0);
   mark('f-how',!!contact.how);
   mark('f-phone',contact.phone.replace(/\D/g,'').length>=10);
-  const em=document.getElementById('em-err');
-  em.textContent=(contact.email||'').trim()?'Проверьте почту — в адресе ошибка':'Укажите почту или отметьте «У меня нет почты»';
-  mark('f-email',!!contact.nomail||emailOk(contact.email));
   mark('f-agree',!!contact.agree);
   if(bad){ showToast('Сначала заполните то, что подсвечено красным.'); setTimeout(()=>bad.scrollIntoView({block:'center',behavior:'smooth'}),200); return; }
   if(files.some(f=>f.st==='err')){ showToast('Не загрузилось файлов: '+files.filter(f=>f.st==='err').length+'. Вернитесь к пункту «Фото и файлы»: повторите загрузку или уберите их.'); return; }
@@ -789,7 +771,7 @@ async function submitApplication(){
     answers:A,
     view:viewRows(),
     summary:summary(),
-    contact:{name:contact.name.trim(),phone:contact.phone.trim(),email:contact.email.trim(),nomail:!!contact.nomail,how:contact.how,city:contact.city.trim(),comment:contact.comment.trim(),agree:!!contact.agree},
+    contact:{name:contact.name.trim(),phone:contact.phone.trim(),how:contact.how,city:contact.city.trim(),comment:contact.comment.trim(),agree:!!contact.agree},
     files:files.filter(f=>f.st==='ok'&&f.path).map(f=>({name:f.name,type:f.type||'',size:f.size||0,path:f.path})),
     page_url:location.origin+location.pathname,
     user_agent:navigator.userAgent||''
@@ -883,7 +865,7 @@ function oprosReportUrl(responseId){
   return OPROS_REPORT_URL+'/'+encodeURIComponent(String(responseId||''));
 }
 
-function oprosMaxHref(){
+function oprosLeadText(){
   if(!lastResult||!lastResult.responseId) return '';
   const reportUrl=oprosReportUrl(lastResult.responseId);
   const no=String(lastResult.id||'').padStart(4,'0');
@@ -893,7 +875,11 @@ function oprosMaxHref(){
   const obj=objName();
   if(obj) lines.push('Объект: '+obj);
   lines.push('PDF с ответами: '+reportUrl);
-  return OPROS_MAX_CHAT+'?text='+encodeURIComponent(lines.join('\n'));
+  return lines.join('\n');
+}
+
+function oprosLeadHref(base){
+  return base+'?text='+encodeURIComponent(oprosLeadText());
 }
 
 function renderDone(){
@@ -911,10 +897,12 @@ function renderDone(){
     (lastResult&&lastResult.responseId?
       '<div class="opros-leadbox">'+
         '<div class="opros-kicker">ПЕРЕДАТЬ В amoCRM</div>'+
-        '<h3>Отправьте заявку в MAX</h3>'+
-        '<p>Нажмите кнопку — откроется MAX с готовым сообщением и ссылкой на PDF. В MAX нажмите «Отправить»: после этого заявка попадёт в amoCRM.</p>'+
+        '<h3>Отправьте заявку в мессенджер</h3>'+
+        '<p>Выберите удобный мессенджер — откроется чат с готовым сообщением и ссылкой на PDF. Нажмите «Отправить»: после этого заявка попадёт в amoCRM.</p>'+
         '<div class="opros-leadbox-actions">'+
-          '<a class="opros-btn opros-btn-main" id="oprosMaxSend" href="'+esc(oprosMaxHref())+'" target="_blank" rel="noopener noreferrer">ОТПРАВИТЬ В MAX</a>'+
+          '<a class="opros-btn opros-btn-main" id="oprosMaxSend" href="'+esc(oprosLeadHref(OPROS_MAX_CHAT))+'" target="_blank" rel="noopener noreferrer" aria-label="Отправить заявку в MAX">MAX</a>'+
+          '<a class="opros-btn opros-btn-main" id="oprosWhatsAppSend" href="'+esc(oprosLeadHref(OPROS_WHATSAPP_CHAT))+'" target="_blank" rel="noopener noreferrer" aria-label="Отправить заявку в WhatsApp">WHATSAPP</a>'+
+          '<a class="opros-btn opros-btn-main" id="oprosTelegramSend" href="'+esc(oprosLeadHref(OPROS_TELEGRAM_CHAT))+'" target="_blank" rel="noopener noreferrer" aria-label="Отправить заявку в Telegram">TELEGRAM</a>'+
           '<a class="opros-btn opros-btn-ghost" id="oprosPdfOpen" href="'+esc(oprosReportUrl(lastResult.responseId))+'" target="_blank" rel="noopener noreferrer">ОТКРЫТЬ PDF</a>'+
         '</div>'+
       '</div>':'')+
@@ -951,7 +939,7 @@ function updatePdfStatus(){
   const state=lastResult&&lastResult.pdfState||'sending';
   if(state==='sent'){
     el.className='opros-pdfstatus is-sent';
-    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">✓</span><span>PDF-отчёт сформирован и отправлен в MAX на рабочий номер '+WORK_PHONE_PRETTY+'.</span>';
+    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">✓</span><span>PDF-отчёт сформирован. Копия отправлена в MAX на рабочий номер '+WORK_PHONE_PRETTY+'.</span>';
   } else if(state==='error'){
     el.className='opros-pdfstatus is-err';
     el.innerHTML='<span class="opros-pdfic" aria-hidden="true">!</span><span>PDF-отчёт пока не сформирован. Заявка сохранена.</span><button type="button" class="opros-btn opros-btn-small" id="oprosPdfRetry">ОТПРАВИТЬ PDF ЕЩЁ РАЗ</button>';
@@ -1114,8 +1102,6 @@ function summary(){
   L.push('');L.push('КОНТАКТ');
   L.push('• Имя: '+contact.name.trim());
   L.push('• Связь: '+contact.how+', '+contact.phone.trim());
-  if(contact.nomail)L.push('• Почта: нет — заказчик выбрал «без почты»');
-  else if((contact.email||'').trim())L.push('• Почта: '+contact.email.trim());
   if(contact.city.trim())L.push('• Город: '+contact.city.trim());
   if(contact.comment.trim())L.push('• Комментарий: '+contact.comment.trim());
   return L.join('\n');
