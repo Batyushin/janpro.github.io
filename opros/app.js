@@ -251,6 +251,8 @@ const SUPABASE_URL='https://bbivukxiuyaqfhqlgugk.supabase.co';
 const SUPABASE_KEY='sb_publishable_xghNrDUKahApgJhdkiHnJQ_VelE9lWr';
 const STORE='janpro-opros-v1';
 const OPROS_NOTIFY_URL='https://137.22.150.46.sslip.io/hooks/opros';
+const OPROS_REPORT_URL='https://137.22.150.46.sslip.io/hooks/opros/report';
+const OPROS_MAX_CHAT='https://max.ru/u/f9LHodD0cOLmhI_-FjUpSaJxYWjCiVgVYRQNEPkizYnEvnVNQfA4_g2Colo';
 const WORK_PHONE_PRETTY='+7 982 469-94-34';
 const FILE_BUCKET='opros-files';
 const MAX_FILES=15;
@@ -877,6 +879,23 @@ function copyText(text,btn){
   try{ navigator.clipboard.writeText(text).then(ok,fb); }catch(e){ fb(); }
 }
 
+function oprosReportUrl(responseId){
+  return OPROS_REPORT_URL+'/'+encodeURIComponent(String(responseId||''));
+}
+
+function oprosMaxHref(){
+  if(!lastResult||!lastResult.responseId) return '';
+  const reportUrl=oprosReportUrl(lastResult.responseId);
+  const no=String(lastResult.id||'').padStart(4,'0');
+  const lines=['Привет! 🛠 Заявка с сайта JanPro — опросный лист №'+no+'.'];
+  if(contact.name&&contact.name.trim()) lines.push('Имя: '+contact.name.trim());
+  if(contact.phone&&contact.phone.trim()) lines.push('Телефон: '+contact.phone.trim());
+  const obj=objName();
+  if(obj) lines.push('Объект: '+obj);
+  lines.push('PDF с ответами: '+reportUrl);
+  return OPROS_MAX_CHAT+'?text='+encodeURIComponent(lines.join('\n'));
+}
+
 function renderDone(){
   const d=(lastResult&&lastResult.date)||new Date();
   const dd=fmtDate(d);
@@ -889,6 +908,16 @@ function renderDone(){
     '<h2 class="opros-question">Заявка принята</h2>'+
     '<div class="opros-done-no">ВХ. № '+id+'-ЩТ ОТ '+dd+'</div>'+
     '<div class="opros-pdfstatus" id="oprosPdfStatus"></div>'+
+    (lastResult&&lastResult.responseId?
+      '<div class="opros-leadbox">'+
+        '<div class="opros-kicker">ПЕРЕДАТЬ В amoCRM</div>'+
+        '<h3>Отправьте заявку в MAX</h3>'+
+        '<p>Нажмите кнопку — откроется MAX с готовым сообщением и ссылкой на PDF. В MAX нажмите «Отправить»: после этого заявка попадёт в amoCRM.</p>'+
+        '<div class="opros-leadbox-actions">'+
+          '<a class="opros-btn opros-btn-main" id="oprosMaxSend" href="'+esc(oprosMaxHref())+'" target="_blank" rel="noopener noreferrer">ОТПРАВИТЬ В MAX</a>'+
+          '<a class="opros-btn opros-btn-ghost" id="oprosPdfOpen" href="'+esc(oprosReportUrl(lastResult.responseId))+'" target="_blank" rel="noopener noreferrer">ОТКРЫТЬ PDF</a>'+
+        '</div>'+
+      '</div>':'')+
     '<p>'+nm+', ваша заявка принята к рассмотрению. Посмотрим ответы, назовём стоимость проекта и '+how+'.</p>'+
     '<p>Стоимость проекта — 400 ₽ за модуль щита, минимум 9 600 ₽. Точную сумму и способ оплаты согласуем с вами до начала работы.</p>';
   if(A.assembly==='yes') html+='<p>Щит соберём мы. </p>';
@@ -922,15 +951,15 @@ function updatePdfStatus(){
   const state=lastResult&&lastResult.pdfState||'sending';
   if(state==='sent'){
     el.className='opros-pdfstatus is-sent';
-    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">✓</span><span>PDF-отчёт отправлен в MAX на рабочий номер '+WORK_PHONE_PRETTY+'.</span>';
+    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">✓</span><span>PDF-отчёт сформирован и отправлен в MAX на рабочий номер '+WORK_PHONE_PRETTY+'.</span>';
   } else if(state==='error'){
     el.className='opros-pdfstatus is-err';
-    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">!</span><span>PDF-отчёт пока не отправлен. Заявка сохранена.</span><button type="button" class="opros-btn opros-btn-small" id="oprosPdfRetry">ОТПРАВИТЬ PDF ЕЩЁ РАЗ</button>';
+    el.innerHTML='<span class="opros-pdfic" aria-hidden="true">!</span><span>PDF-отчёт пока не сформирован. Заявка сохранена.</span><button type="button" class="opros-btn opros-btn-small" id="oprosPdfRetry">ОТПРАВИТЬ PDF ЕЩЁ РАЗ</button>';
     const b=document.getElementById('oprosPdfRetry');
     if(b) b.addEventListener('click',()=>{ if(lastResult&&lastResult.pdfState!=='sending') sendPdf(); });
   } else {
     el.className='opros-pdfstatus';
-    el.innerHTML='<span class="opros-pdfspin" aria-hidden="true">…</span><span>Формирую PDF и отправляю в MAX на рабочий номер '+WORK_PHONE_PRETTY+'…</span>';
+    el.innerHTML='<span class="opros-pdfspin" aria-hidden="true">…</span><span>Формирую PDF и отправляю копию в MAX на рабочий номер '+WORK_PHONE_PRETTY+'…</span>';
   }
 }
 

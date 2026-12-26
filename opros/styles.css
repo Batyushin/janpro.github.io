@@ -189,3 +189,10 @@
 .opros-pdfstatus.is-err{border-color:rgba(255,90,74,.55);background:rgba(255,60,50,.08);color:#ffd7d0}
 .opros-pdfic{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;height:22px;border-radius:50%;background:rgba(255,255,255,.1);font-weight:800}
 .opros-pdfspin{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;height:22px;border-radius:50%;background:rgba(255,255,255,.1);font-weight:800}
+
+
+.opros-leadbox{display:flex;flex-direction:column;gap:10px;align-self:stretch;margin-top:4px;padding:16px 17px;border:1px solid rgba(255,90,74,.45);border-radius:16px;background:rgba(255,0,0,.08)}
+.opros-leadbox h3{margin:0;font-size:1.05rem;letter-spacing:.02em;color:#fff}
+.opros-leadbox p{margin:0;font-size:.9rem;line-height:1.55;color:var(--text-muted)}
+.opros-leadbox-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:2px}
+.opros-leadbox-actions .opros-btn{flex:0 1 auto}

@@ -4,6 +4,7 @@
 const SUPABASE_URL='https://bbivukxiuyaqfhqlgugk.supabase.co';
 const SUPABASE_KEY='sb_publishable_xghNrDUKahApgJhdkiHnJQ_VelE9lWr';
 const OPROS_NOTIFY_URL='https://137.22.150.46.sslip.io/hooks/opros';
+const OPROS_REPORT_URL='https://137.22.150.46.sslip.io/hooks/opros/report';
 let sb=null, root=null, rows=[], loginName='', busy=false;
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -48,7 +49,8 @@ function render(){
     const id=String(r.id);
     const files=Array.isArray(r.files)?r.files:[];
     const fileHtml=files.length?'<div class="adm-files"><b>Файлы ('+files.length+'):</b> '+files.map((f,i)=>'<button type="button" class="adm-file" data-file="'+esc(id+':'+i)+'">'+esc(f.name||('файл '+(i+1)))+'</button>').join(' ')+'</div>':'';
-    const pdfHtml=r.pdf_sent_at?'<span class="adm-pdf ok">PDF в MAX: отправлен '+esc(fmt(r.pdf_sent_at))+'</span>':(r.pdf_error?'<span class="adm-pdf err">PDF не отправлен: '+esc(String(r.pdf_error).slice(0,180))+'</span>':'<span class="adm-pdf">PDF ещё не отправлен</span>');
+    const pdfLink=r.response_id?' <a class="adm-pdf" href="'+esc(OPROS_REPORT_URL+'/'+encodeURIComponent(r.response_id))+'" target="_blank" rel="noopener noreferrer">открыть PDF</a>':'';
+    const pdfHtml=(r.pdf_sent_at?'<span class="adm-pdf ok">PDF в MAX: отправлен '+esc(fmt(r.pdf_sent_at))+'</span>':(r.pdf_error?'<span class="adm-pdf err">PDF не отправлен: '+esc(String(r.pdf_error).slice(0,180))+'</span>':'<span class="adm-pdf">PDF ещё не отправлен</span>'))+pdfLink;
     const pdfBtn=(!r.pdf_sent_at)?'<button type="button" class="opros-btn opros-btn-small" data-send-pdf="'+esc(id)+'">ОТПРАВИТЬ PDF В MAX</button>':'';
     const v=Array.isArray(r.view)?r.view:[];
     const vhtml=v.length?'<details class="adm-view"><summary>Ответы по пунктам ('+v.length+')</summary><table><tbody>'+v.map(x=>'<tr><th>'+esc(Array.isArray(x)?x[0]:'')+'</th><td>'+esc(Array.isArray(x)?x[1]:'')+'</td></tr>').join('')+'</tbody></table></details>':'';
